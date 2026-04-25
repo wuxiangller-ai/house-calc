@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>房产置换测算</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+input,select{font-size:16px}
+.card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px;margin-bottom:12px}
+.input-label{font-size:13px;color:#6b7280;margin-bottom:4px}
+.input-field{width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fafafa}
+.input-field:focus{outline:none;border-color:#6366f1;background:#fff}
+select.input-field{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236b7280' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.btn{width:100%;padding:14px;border-radius:12px;font-weight:600;font-size:16px;border:none;background:#4f46e5;color:#fff}
+.btn:active{background:#4338ca;transform:scale(.98)}
+.btn-green{background:#059669}
+.tab-bar{display:flex;border-bottom:1px solid #e5e7eb;background:#fff;position:sticky;top:0;z-index:30}
+.tab-bar button{flex:1;padding:12px;font-size:14px;font-weight:500;color:#6b7280;border:none;background:none;border-bottom:2px solid transparent}
+.tab-bar button.active{color:#4f46e5;border-bottom-color:#4f46e5}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.data-table{width:100%;font-size:12px;border-collapse:collapse;min-width:640px}
+.data-table th{background:#f9fafb;padding:8px;text-align:right;font-weight:600;white-space:nowrap}
+.data-table th:first-child{text-align:left}
+.data-table td{padding:8px;text-align:right;border-bottom:1px solid #f3f4f6;white-space:nowrap}
+.data-table td:first-child{text-align:left;font-weight:500}
+.scenario-item{padding:12px;background:#f9fafb;border-radius:12px;margin-bottom:8px}
+.risk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.risk-item{padding:12px;border-radius:12px;text-align:center}
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div class="tab-bar px-4">
+  <button class="active" onclick="showTab('input')">参数</button>
+  <button onclick="showTab('result')">结果</button>
+  <button onclick="showTab('forecast')">预测</button>
+  <button onclick="showTab('compare')">对比</button>
+</div>
+
+<div class="p-4 pb-24">
+
+<!-- ====== 参数 ====== -->
+<div id="panel-input" class="tab-panel active">
+  <div class="card">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-bold text-gray-900">基础参数</h2>
+      <button onclick="resetAll()" class="text-sm text-red-600">重置</button>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">房产总价（万）</div><input type="number" id="price" value="800" class="input-field" oninput="updateDown()"></div>
+      <div>
+        <div class="input-label">首付比例</div>
+        <select id="down-ratio" class="input-field" onchange="onDownChange()">
+          <option value="0.10">10%</option><option value="0.20">20%</option><option value="0.30">30%</option>
+          <option value="0.35" selected>35%</option><option value="0.40">40%</option><option value="0.50">50%</option>
+          <option value="0.60">60%</option><option value="0.70">70%</option><option value="custom">自定义</option>
+        </select>
+      </div>
+    </div>
+    <div id="box-custom-down" class="hidden mb-3">
+      <div class="input-label">自定义首付%</div><input type="number" id="custom-down-ratio" value="35" min="10" max="90" class="input-field" oninput="updateDown()">
+    </div>
+    <div class="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl">
+      <div><div class="text-xs text-gray-500">首付</div><div id="auto-down" class="text-lg font-bold text-indigo-600">--</div></div>
+      <div><div class="text-xs text-gray-500">贷款</div><div id="auto-loan" class="text-lg font-bold text-blue-600">--</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">交易费用</h3>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">契税（万）</div><input type="number" id="deed-tax" value="0" min="0" step="0.5" class="input-field" oninput="updateDown()"></div>
+      <div><div class="input-label">中介费（万）</div><input type="number" id="agency-fee" value="0" min="0" step="0.5" class="input-field" oninput="updateDown()"></div>
+    </div>
+    <div class="bg-green-50 p-3 rounded-xl flex justify-between items-center">
+      <span class="text-sm font-medium">总首付支出</span><span id="total-down" class="text-xl font-bold text-green-600">--</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">商业贷款</h3>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">商贷金额（万）</div><input type="number" id="comm-loan" value="300" min="0" class="input-field" oninput="onLoanChange()"></div>
+      <div><div class="input-label">商贷利率%</div><input type="number" id="comm-rate" value="3.85" step="0.01" class="input-field"></div>
+    </div>
+    <div class="input-label">年限</div>
+    <select id="comm-years" class="input-field"><option value="10">10年</option><option value="20">20年</option><option value="25">25年</option><option value="30" selected>30年</option></select>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">公积金贷款</h3>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">公积金贷（万）</div><input type="number" id="fund-loan" value="200" min="0" class="input-field" oninput="onLoanChange()"></div>
+      <div><div class="input-label">公积金利率%</div><input type="number" id="fund-rate" value="2.85" step="0.01" class="input-field"></div>
+    </div>
+    <div class="input-label">年限</div>
+    <select id="fund-years" class="input-field"><option value="10">10年</option><option value="20">20年</option><option value="25">25年</option><option value="30" selected>30年</option></select>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">家庭财务</h3>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">年收入（万）</div><input type="number" id="fam-income" value="30" class="input-field"></div>
+      <div><div class="input-label">年公积金（万）</div><input type="number" id="fund-year" value="6" step="0.5" class="input-field"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">现金余额（万）</div><input type="number" id="cash-bal" value="50" class="input-field"></div>
+      <div><div class="input-label">公积金余额（万）</div><input type="number" id="fund-bal" value="20" class="input-field"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><div class="input-label">月支出（万）</div><input type="number" id="mon-exp" value="0.8" step="0.1" class="input-field"></div>
+      <div><div class="input-label">理财收益率</div>
+        <select id="inv-rate" class="input-field">
+          <option value="0" selected>不理财</option>
+          <option value="1">1%</option><option value="2">2%</option><option value="3">3%</option>
+          <option value="4">4%</option><option value="5">5%</option><option value="6">6%</option>
+          <option value="7">7%</option><option value="8">8%</option><option value="10">10%</option>
+          <option value="12">12%</option><option value="15">15%</option><option value="20">20%</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><div class="input-label">收入涨幅%</div><input type="number" id="inc-growth" value="0" step="0.5" class="input-field"></div>
+      <div><div class="input-label">房产涨幅%</div><input type="number" id="app-rate" value="0" step="0.5" class="input-field"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">其他选项</h3>
+    <label class="flex items-center justify-between py-2 border-b border-gray-100"><span class="text-sm">公积金冲抵月供</span><input type="checkbox" id="use-offset" class="w-5 h-5 accent-indigo-600"></label>
+    <label class="flex items-center justify-between py-2 border-b border-gray-100"><span class="text-sm">出租新房产</span><input type="checkbox" id="rent-flag" class="w-5 h-5 accent-indigo-600" onchange="toggleRent()"></label>
+    <div id="box-rent" class="hidden mt-2"><div class="input-label">月租金（元）</div><input type="number" id="rent-yuan" value="8000" step="500" class="input-field"></div>
+    <label class="flex items-center justify-between py-2"><span class="text-sm">卖出当前房产</span><input type="checkbox" id="sell-flag" class="w-5 h-5 accent-indigo-600" onchange="toggleSell()"></label>
+    <div id="box-sell" class="hidden mt-2 space-y-3">
+      <div><div class="input-label">卖出价（万）</div><input type="number" id="sell-price" value="500" class="input-field"></div>
+      <div><div class="input-label">剩余贷款（万）</div><input type="number" id="sell-loan" value="0" class="input-field"></div>
+    </div>
+    <div class="mt-3"><div class="input-label">预测年限</div>
+      <select id="fore-years" class="input-field"><option value="10">10年</option><option value="15" selected>15年</option><option value="20">20年</option><option value="30">30年</option></select>
+    </div>
+  </div>
+
+  <button onclick="calculate()" class="btn">开始测算</button>
+</div>
+
+<!-- ====== 结果 ====== -->
+<div id="panel-result" class="tab-panel">
+  <div id="risk-box" class="hidden">
+    <div class="risk-grid">
+      <div class="risk-item bg-red-50"><div id="r-mortgage" class="text-lg font-bold text-red-600">--</div><div class="text-xs text-gray-500">月供收入比</div><div class="text-xs text-gray-400">安全&lt;50%</div></div>
+      <div class="risk-item bg-yellow-50"><div id="r-cash" class="text-lg font-bold text-yellow-600">--</div><div class="text-xs text-gray-500">现金可支撑</div><div class="text-xs text-gray-400">建议&gt;6月</div></div>
+      <div class="risk-item bg-blue-50"><div id="r-debt" class="text-lg font-bold text-blue-600">--</div><div class="text-xs text-gray-500">资产负债率</div><div class="text-xs text-gray-400">健康&lt;70%</div></div>
+      <div class="risk-item bg-purple-50"><div id="r-flow" class="text-lg font-bold text-purple-600">--</div><div class="text-xs text-gray-500">现金流风险</div><div class="text-xs text-gray-400">转负年份</div></div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-3 mb-3">
+    <div class="card text-center"><div id="rr-down" class="text-2xl font-bold text-indigo-600">--</div><div class="text-xs text-gray-500">首付</div></div>
+    <div class="card text-center"><div id="rr-loan" class="text-2xl font-bold text-blue-600">--</div><div class="text-xs text-gray-500">贷款</div></div>
+    <div class="card text-center"><div id="rr-month" class="text-2xl font-bold text-orange-600">--</div><div class="text-xs text-gray-500">月供</div></div>
+    <div class="card text-center"><div id="rr-init" class="text-2xl font-bold text-green-600">--</div><div class="text-xs text-gray-500">初期支出</div></div>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">月供详情</h3>
+    <div class="space-y-2 text-sm">
+      <div class="flex justify-between"><span class="text-gray-600">商贷</span><span id="rr-cm" class="font-medium">--</span></div>
+      <div class="flex justify-between"><span class="text-gray-600">公积金</span><span id="rr-pm" class="font-medium">--</span></div>
+      <div class="flex justify-between border-t pt-2 font-medium"><span>总月供</span><span id="rr-tm" class="text-indigo-600">--</span></div>
+      <div id="rr-offset" class="hidden">
+        <div class="flex justify-between text-green-600"><span>公积金收入</span><span id="rr-fi">--</span></div>
+        <div class="flex justify-between border-t pt-2 font-bold text-red-600"><span>实际现金还款</span><span id="rr-cp">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">月供构成</h3>
+    <div style="height:200px"><canvas id="c-loan"></canvas></div>
+  </div>
+
+  <button onclick="saveScenario()" class="btn btn-green">保存当前方案</button>
+</div>
+
+<!-- ====== 预测 ====== -->
+<div id="panel-forecast" class="tab-panel">
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">现金流预测</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>年</th><th>收入</th><th>支出</th><th>房贷</th><th>理财</th><th>净现金流</th><th>累计现金</th><th>房产</th><th>净资产</th></tr></thead>
+        <tbody id="tb-forecast"><tr><td colspan="9" class="text-center text-gray-400 py-8">请先测算</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="font-bold text-gray-900 mb-3">趋势图</h3>
+    <div style="height:220px"><canvas id="c-flow"></canvas></div>
+  </div>
+</div>
+
+<!-- ====== 对比 ====== -->
+<div id="panel-compare" class="tab-panel">
+  <div id="cmp-empty" class="text-center text-gray-400 py-16">
+    <div class="text-4xl mb-2">📊</div>
+    <div>还没有保存的方案</div>
+    <div class="text-sm mt-1">在"结果"页保存后可对比</div>
+  </div>
+  <div id="cmp-list" class="hidden"></div>
+</div>
+
+</div>
+
+<script>
+let chLoan=null, chFlow=null;
+let curResult=null;
+let isUpdatingLoan=false;
+
+function $(id){return document.getElementById(id)}
+function fmt(n){return Math.round(n).toLocaleString()}
+function getDownRatio(){
+  let s=$('down-ratio');
+  let v=parseFloat(s.value);
+  if(s.value==='custom') v=parseFloat($('custom-down-ratio').value||35)/100;
+  return v;
+}
+function updateDown(){
+  let p=parseFloat($('price').value)||0;
+  let r=getDownRatio();
+  let d=p*r, l=p-d;
+  $('auto-down').textContent=d.toFixed(1)+'万';
+  $('auto-loan').textContent=l.toFixed(1)+'万';
+  let cm=parseFloat($('comm-loan').value)||0;
+  let pf=parseFloat($('fund-loan').value)||0;
+  if(cm+pf===0){$('comm-loan').value=String(Math.round(l));$('fund-loan').value='0';}
+  updateTotalDown();
+}
+function updateTotalDown(){
+  let p=parseFloat($('price').value)||0;
+  let d=p*getDownRatio();
+  let t=(parseFloat($('deed-tax').value)||0)+(parseFloat($('agency-fee').value)||0);
+  $('total-down').textContent=(d+t).toFixed(1)+'万';
+}
+function onDownChange(){
+  $('box-custom-down').classList.toggle('hidden',$('down-ratio').value!=='custom');
+  updateDown();
+}
+function onLoanChange(){
+  if(isUpdatingLoan)return;
+  isUpdatingLoan=true;
+  let tl=(parseFloat($('price').value)||0)*(1-getDownRatio());
+  let cm=parseFloat($('comm-loan').value)||0;
+  if(cm>tl){$('comm-loan').value=String(Math.round(tl));$('fund-loan').value='0';}
+  else{$('fund-loan').value=String(Math.round(Math.max(0,tl-cm)));}
+  updateTotalDown();
+  isUpdatingLoan=false;
+}
+function toggleRent(){$('box-rent').classList.toggle('hidden',!$('rent-flag').checked)}
+function toggleSell(){$('box-sell').classList.toggle('hidden',!$('sell-flag').checked)}
+function showTab(id){
+  document.querySelectorAll('.tab-panel').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab-bar button').forEach(e=>e.classList.remove('active'));
+  $('panel-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// 月供计算
+function loanMonthly(amount,rate,years){
+  if(amount<=0||years<=0)return 0;
+  let mr=rate/100/12, m=years*12;
+  if(mr===0)return amount*10000/m;
+  return amount*10000*mr*Math.pow(1+mr,m)/(Math.pow(1+mr,m)-1);
+}
+
+// 剩余贷款
+function remainDebt(amount,rate,years,elapsed){
+  if(amount<=0||elapsed<=0)return amount;
+  let mr=rate/100/12, tm=years*12, em=Math.min(elapsed*12,tm);
+  if(mr===0)return Math.max(0,amount-(amount/years)*elapsed);
+  let pay=loanMonthly(amount,rate,years);
+  let rm=tm-em; if(rm<=0)return 0;
+  let f=Math.pow(1+mr,rm);
+  return Math.max(0,(pay*(f-1))/(mr*f)/10000);
+}
+
+function calculate(){
+  let price=parseFloat($('price').value)||0;
+  let downR=getDownRatio();
+  let down=price*downR;
+  let cmAmt=parseFloat($('comm-loan').value)||0;
+  let pfAmt=parseFloat($('fund-loan').value)||0;
+  let cmRate=parseFloat($('comm-rate').value)||0;
+  let cmYear=parseInt($('comm-years').value)||30;
+  let pfRate=parseFloat($('fund-rate').value)||0;
+  let pfYear=parseInt($('fund-years').value)||30;
+  let famInc=parseFloat($('fam-income').value)||0;
+  let fundYear=parseFloat($('fund-year').value)||0;
+  let cashBal=parseFloat($('cash-bal').value)||0;
+  let monExp=parseFloat($('mon-exp').value)||0;
+  let incGrowth=parseFloat($('inc-growth').value)||0;
+  let appRate=parseFloat($('app-rate').value)||0;
+  let invRate=parseFloat($('inv-rate').value)||0;
+  let useOff=$('use-offset').checked;
+  let rentFlag=$('rent-flag').checked;
+  let rentYuan=parseFloat($('rent-yuan').value)||0;
+  let sellFlag=$('sell-flag').checked;
+  let sellPrice=parseFloat($('sell-price').value)||0;
+  let sellLoan=parseFloat($('sell-loan').value)||0;
+  let foreYears=parseInt($('fore-years').value)||15;
+  let deedTax=parseFloat($('deed-tax').value)||0;
+  let agencyFee=parseFloat($('agency-fee').value)||0;
+  let totalInit=down+deedTax+agencyFee;
+
+  let cmMon=loanMonthly(cmAmt,cmRate,cmYear);
+  let pfMon=loanMonthly(pfAmt,pfRate,pfYear);
+  let totalMon=cmMon+pfMon;
+  let fundMonIncome=fundYear*10000/12;
+  let cashPay=useOff?Math.max(0,totalMon-fundMonIncome):totalMon;
+
+  curResult={cmMon,pfMon,totalMon,cashPay,down,totalInit,price,downR:downR*100};
+
+  // 风险指标
+  let monIncome=famInc*10000/12;
+  let mortRatio=monIncome>0?(totalMon/monIncome*100):0;
+  let remainCash=cashBal*10000-totalInit*10000;
+  let monBurn=monExp*10000+cashPay;
+  let cashMonths=monBurn>0?Math.floor(remainCash/monBurn):999;
+  let firstAssets=(cashBal-totalInit)+price;
+  let debtRatio=firstAssets>0?((cmAmt+pfAmt)/firstAssets*100):0;
+
+  $('risk-box').classList.remove('hidden');
+  $('r-mortgage').textContent=mortRatio.toFixed(1)+'%';
+  $('r-mortgage').className='text-lg font-bold '+(mortRatio>50?'text-red-600':mortRatio>40?'text-yellow-600':'text-green-600');
+  $('r-cash').textContent=cashMonths>=999?'>999月':cashMonths+'月';
+  $('r-cash').className='text-lg font-bold '+(cashMonths<6?'text-red-600':cashMonths<12?'text-yellow-600':'text-green-600');
+  $('r-debt').textContent=debtRatio.toFixed(1)+'%';
+  $('r-debt').className='text-lg font-bold '+(debtRatio>70?'text-red-600':debtRatio>50?'text-yellow-600':'text-green-600');
+
+  // 核心结果
+  $('rr-down').textContent=down.toFixed(1)+'万';
+  $('rr-loan').textContent=(cmAmt+pfAmt).toFixed(1)+'万';
+  $('rr-month').textContent=fmt(totalMon)+'元';
+  $('rr-init').textContent=totalInit.toFixed(1)+'万';
+  $('rr-cm').textContent=fmt(cmMon)+'元';
+  $('rr-pm').textContent=fmt(pfMon)+'元';
+  $('rr-tm').textContent=fmt(totalMon)+'元';
+  if(useOff){
+    $('rr-offset').classList.remove('hidden');
+    $('rr-fi').textContent='-'+fmt(fundMonIncome)+'元';
+    $('rr-cp').textContent=fmt(cashPay)+'元';
+  }else{$('rr-offset').classList.add('hidden');}
+
+  // 图表
+  renderLoanChart(cmMon,pfMon,totalMon);
+
+  // 现金流预测
+  let yearlyExp=monExp*12;
+  let yearlyRent=rentFlag?rentYuan*12/10000:0;
+  let yearlyMort=totalMon*12/10000;
+  let yearlyCashMort=useOff?Math.max(0,yearlyMort-fundYear):yearlyMort;
+  let initCash=cashBal-totalInit;
+  if(sellFlag)initCash+=sellPrice*0.95-sellLoan;
+  let cumCash=initCash;
+  let firstNeg=null;
+  let newVal=price, lastVal=price;
+  let curVal=sellPrice;
+  let foreData=[];
+
+  for(let y=1;y<=foreYears;y++){
+    if(y>1){famInc=famInc*(1+incGrowth/100);yearlyRent=yearlyRent*(1+appRate/100);}
+    let yearApp=0;
+    if(y>1){yearApp=lastVal*(appRate/100);newVal=lastVal+yearApp;lastVal=newVal;if(!sellFlag)curVal=curVal*(1+appRate/100);}
+    let remComm=remainDebt(cmAmt,cmRate,cmYear,y);
+    let remFund=remainDebt(pfAmt,pfRate,pfYear,y);
+    let remDebt=remComm+remFund;
+    let invIncome=cumCash>0?cumCash*(invRate/100):0;
+    let net=famInc-yearlyExp-yearlyCashMort+yearlyRent+invIncome;
+    cumCash+=net;
+    if(net<0&&firstNeg===null)firstNeg=y;
+    let totAssets=cumCash+newVal+(sellFlag?0:curVal);
+    foreData.push({y,inc:famInc,exp:yearlyExp,mort:yearlyCashMort,rent:yearlyRent,inv:invIncome,app:yearApp,net,cum:newVal,cur:sellFlag?0:curVal,debt:remDebt,assets:totAssets});
+  }
+
+  $('r-flow').textContent=firstNeg!==null?'第'+firstNeg+'年':'无风险';
+  $('r-flow').className='text-lg font-bold '+(firstNeg!==null?'text-red-600':'text-green-600');
+
+  renderForecastTable(foreData,useOff,yearlyMort,yearlyCashMort);
+  renderFlowChart(foreData);
+
+  showTab('result');
+}
+
+function renderLoanChart(cm,pf,tot){
+  let ctx=$('c-loan').getContext('2d');
+  if(chLoan)chLoan.destroy();
+  chLoan=new Chart(ctx,{type:'bar',data:{labels:['商贷','公积金','总月供'],datasets:[{data:[cm,pf,tot],backgroundColor:['rgba(79,70,229,0.8)','rgba(16,185,129,0.8)','rgba(245,158,11,0.8)']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>fmt(v)+'元'}}}}});
+}
+
+function renderForecastTable(data,useOff,totMort,cashMort){
+  let h='';
+  data.forEach(r=>{
+    let neg=r.net<0;
+    h+=`<tr class="border-b hover:bg-gray-50">
+      <td class="font-medium">第${r.y}年</td>
+      <td>${r.inc.toFixed(1)}</td>
+      <td class="text-red-600">-${r.exp.toFixed(1)}</td>
+      <td class="text-red-600">-${r.mort.toFixed(1)}${useOff?'<span class="text-xs text-gray-400 block">(总'+totMort.toFixed(1)+')</span>':''}</td>
+      <td class="text-amber-600">+${r.inv.toFixed(1)}</td>
+      <td class="font-medium ${neg?'text-red-600':'text-green-600'}">${r.net>=0?'+':''}${r.net.toFixed(1)}</td>
+      <td class="font-bold">${r.cum.toFixed(1)}</td>
+      <td class="font-bold text-purple-600">${r.new.toFixed(1)}</td>
+      <td class="font-bold text-indigo-600">${(r.assets-r.debt).toFixed(1)}</td>
+    </tr>`;
+  });
+  $('tb-forecast').innerHTML=h;
+}
+
+function renderFlowChart(data){
+  let ctx=$('c-flow').getContext('2d');
+  if(chFlow)chFlow.destroy();
+  chFlow=new Chart(ctx,{type:'line',data:{labels:data.map(d=>'第'+d.y+'年'),datasets:[
+    {label:'净现金流',data:data.map(d=>d.net),borderColor:'rgba(79,70,229,1)',backgroundColor:'rgba(79,70,229,0.1)',fill:true,tension:0.4},
+    {label:'累计现金',data:data.map(d=>d.cum),borderColor:'rgba(16,185,129,1)',backgroundColor:'rgba(16,185,129,0.1)',fill:true,tension:0.4},
+    {label:'理财收入',data:data.map(d=>d.inv),borderColor:'rgba(245,158,11,1)',backgroundColor:'rgba(245,158,11,0.1)',fill:true,tension:0.4,borderDash:[5,5]}
+  ]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v=>v+'万'}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(1)+'万'}}}}});
+}
+
+// 方案保存
+function saveScenario(){
+  if(!curResult){alert('请先点击"开始测算"');return;}
+  let name=prompt('方案名称：');if(!name)return;
+  let s={
+    name:name,t:Date.now(),
+    data:{
+      price:$('price').value,downRatio:$('down-ratio').value,customDownRatio:$('custom-down-ratio').value,
+      commLoan:$('comm-loan').value,commRate:$('comm-rate').value,commYears:$('comm-years').value,
+      fundLoan:$('fund-loan').value,fundRate:$('fund-rate').value,fundYears:$('fund-years').value,
+      famIncome:$('fam-income').value,monExp:$('mon-exp').value,foreYears:$('fore-years').value,invRate:$('inv-rate').value
+    },
+    result:{totalMon:curResult.totalMon,cmMon:curResult.cmMon,pfMon:curResult.pfMon,down:curResult.down,totalLoan:(parseFloat($('comm-loan').value)||0)+(parseFloat($('fund-loan').value)||0)}
+  };
+  let arr=JSON.parse(localStorage.getItem('hs scenarios')||'[]');
+  arr.push(s);if(arr.length>8)arr.shift();
+  localStorage.setItem('hs scenarios',JSON.stringify(arr));
+  renderCompare();
+  alert('已保存');
+}
+
+function renderCompare(){
+  let arr=JSON.parse(localStorage.getItem('hs scenarios')||'[]');
+  if(arr.length===0){$('cmp-empty').classList.remove('hidden');$('cmp-list').classList.add('hidden');return;}
+  $('cmp-empty').classList.add('hidden');$('cmp-list').classList.remove('hidden');
+  let h='<div class="table-wrap"><table class="data-table"><thead><tr><th>方案</th><th>总价</th><th>首付</th><th>贷款</th><th>月供</th><th>理财</th><th>操作</th></tr></thead><tbody>';
+  arr.forEach((s,i)=>{
+    let d=s.data||{},r=s.result||{};
+    let price=parseFloat(d.price)||0;
+    let dr=parseFloat(d.downRatio)||0.35;
+    if(d.downRatio==='custom'&&d.customDownRatio)dr=parseFloat(d.customDownRatio)/100;
+    let down=price*dr;
+    let loan=r.totalLoan||0;
+    h+=`<tr><td class="font-medium">${s.name}</td><td>${price.toFixed(0)}万</td><td>${down.toFixed(1)}万</td><td>${loan.toFixed(1)}万</td><td>${r.totalMon?fmt(r.totalMon)+'元':'--'}</td><td>${d.invRate||0}%</td><td><button onclick="loadScn(${i})" class="text-indigo-600 text-xs mr-2">加载</button><button onclick="delScn(${i})" class="text-red-600 text-xs">删除</button></td></tr>`;
+  });
+  h+='</tbody></table></div>';
+  $('cmp-list').innerHTML=h;
+}
+
+function loadScn(i){
+  let arr=JSON.parse(localStorage.getItem('hs scenarios')||'[]');
+  let s=arr[i];if(!s)return;
+  let d=s.data;
+  if(d.price)$('price').value=d.price;
+  if(d.downRatio)$('down-ratio').value=d.downRatio;
+  if(d.customDownRatio)$('custom-down-ratio').value=d.customDownRatio;
+  if(d.commLoan)$('comm-loan').value=d.commLoan;
+  if(d.commRate)$('comm-rate').value=d.commRate;
+  if(d.commYears)$('comm-years').value=d.commYears;
+  if(d.fundLoan)$('fund-loan').value=d.fundLoan;
+  if(d.fundRate)$('fund-rate').value=d.fundRate;
+  if(d.fundYears)$('fund-years').value=d.fundYears;
+  if(d.famIncome)$('fam-income').value=d.famIncome;
+  if(d.monExp)$('mon-exp').value=d.monExp;
+  if(d.foreYears)$('fore-years').value=d.foreYears;
+  if(d.invRate!==undefined)$('inv-rate').value=d.invRate;
+  updateDown();
+  calculate();
+}
+
+function delScn(i){
+  let arr=JSON.parse(localStorage.getItem('hs scenarios')||'[]');
+  arr.splice(i,1);localStorage.setItem('hs scenarios',JSON.stringify(arr));
+  renderCompare();
+}
+function clearAllScenarios(){if(!confirm('清空所有方案？'))return;localStorage.removeItem('hs scenarios');renderCompare();}
+
+function resetAll(){if(!confirm('重置所有数据？'))return;localStorage.clear();location.reload();}
+
+// 初始化
+document.addEventListener('DOMContentLoaded',()=>{
+  updateDown();renderCompare();
+  // 恢复表单
+  let saved=localStorage.getItem('hs form');
+  if(saved){
+    let d=JSON.parse(saved);
+    Object.keys(d).forEach(k=>{let el=$(k);if(el)el.value=d[k];});
+    updateDown();
+  }
+});
+
+// 自动保存表单
+setInterval(()=>{
+  let d={};
+  ['price','down-ratio','custom-down-ratio','comm-loan','comm-rate','comm-years','fund-loan','fund-rate','fund-years','fam-income','fund-year','cash-bal','fund-bal','mon-exp','inv-rate','inc-growth','app-rate','deed-tax','agency-fee','rent-yuan','sell-price','sell-loan','fore-years'].forEach(id=>{let el=$(id);if(el)d[id]=el.value;});
+  localStorage.setItem('hs form',JSON.stringify(d));
+},3000);
+</script>
+</body>
+</html>
