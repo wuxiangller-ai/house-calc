@@ -384,7 +384,7 @@ function calculate(){
     cumCash+=net;
     if(net<0&&firstNeg===null)firstNeg=y;
     let totAssets=cumCash+newVal+(sellFlag?0:curVal);
-    foreData.push({y,inc:famInc,exp:yearlyExp,mort:yearlyCashMort,rent:yearlyRent,inv:invIncome,app:yearApp,net,cum:newVal,cur:sellFlag?0:curVal,debt:remDebt,assets:totAssets});
+    foreData.push({y,inc:famInc,exp:yearlyExp,mort:yearlyCashMort,rent:yearlyRent,inv:invIncome,app:yearApp,net,cum:cumCash,prop:newVal,cur:sellFlag?0:curVal,debt:remDebt,assets:totAssets});
   }
 
   $('r-flow').textContent=firstNeg!==null?'第'+firstNeg+'年':'无风险';
@@ -414,7 +414,7 @@ function renderForecastTable(data,useOff,totMort,cashMort){
       <td class="text-amber-600">+${r.inv.toFixed(1)}</td>
       <td class="font-medium ${neg?'text-red-600':'text-green-600'}">${r.net>=0?'+':''}${r.net.toFixed(1)}</td>
       <td class="font-bold">${r.cum.toFixed(1)}</td>
-      <td class="font-bold text-purple-600">${r.new.toFixed(1)}</td>
+      <td class="font-bold text-purple-600">${r.prop.toFixed(1)}</td>
       <td class="font-bold text-indigo-600">${(r.assets-r.debt).toFixed(1)}</td>
     </tr>`;
   });
