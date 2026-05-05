@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D长度测量实验室 📐</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { font-family:'Microsoft YaHei','PingFang SC',sans-serif; overflow:hidden; background:#0f172a; }
+#canvas-container { position:fixed; inset:0; }
+#ui-layer { position:fixed; inset:0; pointer-events:none; z-index:10; }
+#ui-layer > * { pointer-events:auto; }
+
+.top-bar { position:absolute; top:0; left:0; right:0; padding:12px 16px; background:linear-gradient(180deg,rgba(15,23,42,0.9),transparent); display:flex; justify-content:space-between; align-items:center; z-index:20; }
+.top-bar .title { color:#e2e8f0; font-size:18px; font-weight:bold; }
+.score-badge { background:rgba(59,130,246,0.2); padding:6px 14px; border-radius:20px; color:#60a5fa; font-weight:bold; font-size:15px; border:1px solid rgba(59,130,246,0.3); }
+
+.hint-text { position:absolute; bottom:80px; left:50%; transform:translateX(-50%); color:#cbd5e1; font-size:14px; text-align:center; background:rgba(15,23,42,0.7); padding:8px 20px; border-radius:20px; white-space:nowrap; border:1px solid rgba(59,130,246,0.2); }
+
+.panel { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(30,41,59,0.95); border-radius:24px; padding:28px; width:90%; max-width:400px; box-shadow:0 25px 80px rgba(0,0,0,0.6); border:1px solid rgba(59,130,246,0.2); display:none; }
+.panel.active { display:block; animation:popIn 0.3s ease; }
+@keyframes popIn { from{opacity:0;transform:translate(-50%,-50%) scale(0.85)} to{opacity:1;transform:translate(-50%,-50%) scale(1)} }
+
+.start-panel { inset:0; background:rgba(15,23,42,0.85); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; position:fixed; z-index:100; }
+.start-box { background:rgba(30,41,59,0.95); border-radius:24px; padding:32px; width:90%; max-width:360px; text-align:center; border:1px solid rgba(59,130,246,0.2); }
+.start-box h1 { font-size:24px; font-weight:bold; color:#e2e8f0; margin-bottom:8px; }
+.start-box p { color:#94a3b8; margin-bottom:20px; font-size:14px; }
+.start-btn { padding:14px 40px; border-radius:14px; background:#3b82f6; color:#fff; font-size:18px; font-weight:bold; border:none; cursor:pointer; }
+.start-btn:active { transform:scale(0.97); }
+
+.q-icon { font-size:44px; text-align:center; margin-bottom:6px; }
+.q-title { font-size:17px; font-weight:bold; color:#e2e8f0; text-align:center; margin-bottom:4px; }
+.q-desc { font-size:15px; color:#94a3b8; text-align:center; margin-bottom:12px; }
+.q-value { font-size:22px; font-weight:bold; color:#60a5fa; text-align:center; margin-bottom:14px; }
+
+.options { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+.opt-btn { padding:12px 6px; border:2px solid #334155; border-radius:14px; background:#1e293b; font-size:15px; font-weight:bold; color:#cbd5e1; cursor:pointer; transition:all 0.2s; }
+.opt-btn:hover { border-color:#3b82f6; background:#1e293b; }
+.opt-btn.correct { border-color:#22c55e; background:#064e3b; color:#86efac; }
+.opt-btn.wrong { border-color:#ef4444; background:#450a0a; color:#fca5a5; animation:shake 0.4s ease; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+.result-msg { text-align:center; padding:10px; border-radius:12px; font-weight:bold; margin-bottom:10px; display:none; font-size:15px; }
+.result-msg.ok { display:block; background:rgba(34,197,94,0.15); color:#86efac; }
+.result-msg.err { display:block; background:rgba(239,68,68,0.15); color:#fca5a5; }
+
+.next-btn { width:100%; padding:12px; border-radius:12px; background:#3b82f6; color:#fff; font-size:16px; font-weight:bold; border:none; cursor:pointer; display:none; }
+.next-btn.active { display:block; }
+
+.finish-panel { background:rgba(30,41,59,0.95); text-align:center; }
+.finish-panel .trophy { font-size:56px; margin-bottom:6px; }
+.finish-panel h2 { font-size:20px; font-weight:bold; color:#e2e8f0; margin-bottom:6px; }
+.finish-panel p { color:#94a3b8; margin-bottom:16px; font-size:14px; }
+.restart-btn { padding:12px 32px; border-radius:12px; background:#3b82f6; color:#fff; font-size:16px; font-weight:bold; border:none; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="ui-layer">
+  <div class="top-bar">
+    <div class="title">📐 3D长度测量实验室</div>
+    <div class="score-badge">⭐ <span id="score">0</span> 分</div>
+  </div>
+  <div class="hint-text" id="hint">🖱️ 拖动旋转 · 滚轮缩放 · 点击物体答题</div>
+
+  <div class="start-panel" id="start-panel">
+    <div class="start-box">
+      <h1>📐 3D长度测量实验室</h1>
+      <p>走进3D实验室，点击各种物体<br>选择正确的长度单位！</p>
+      <p style="font-size:12px;color:#64748b;margin-bottom:20px;">毫米 mm → 厘米 cm → 分米 dm → 米 m → 千米 km</p>
+      <button class="start-btn" onclick="window.startGame()">开始实验 🚀</button>
+    </div>
+  </div>
+
+  <div class="panel" id="q-panel">
+    <div class="q-icon" id="q-icon">🐜</div>
+    <div class="q-title" id="q-title">测量这个物体</div>
+    <div class="q-desc" id="q-desc">它的长度大约是多少？</div>
+    <div class="q-value" id="q-value">5 ___</div>
+    <div class="options" id="q-options">
+      <button class="opt-btn" onclick="checkA('mm', this)">毫米<br><span style="font-size:11px;color:#64748b">mm</span></button>
+      <button class="opt-btn" onclick="checkA('cm', this)">厘米<br><span style="font-size:11px;color:#64748b">cm</span></button>
+      <button class="opt-btn" onclick="checkA('dm', this)">分米<br><span style="font-size:11px;color:#64748b">dm</span></button>
+      <button class="opt-btn" onclick="checkA('m', this)">米<br><span style="font-size:11px;color:#64748b">m</span></button>
+      <button class="opt-btn" onclick="checkA('km', this)">千米<br><span style="font-size:11px;color:#64748b">km</span></button>
+    </div>
+    <div class="result-msg" id="result-msg"></div>
+    <button class="next-btn" id="next-btn" onclick="nextQ()">继续测量 ➡️</button>
+  </div>
+
+  <div class="panel finish-panel" id="finish-panel">
+    <div class="trophy">🏆</div>
+    <h2>实验完成！</h2>
+    <p id="finish-text">你真是个测量小专家！</p>
+    <button class="restart-btn" onclick="window.restartGame()">再来一次 🔄</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== 游戏数据 =====
+const DATA = [
+  { name:'蚂蚁',   icon:'🐜', value:5,   unit:'mm', color:0xf87171, size:0.3,  shape:'sphere',    desc:'一只小蚂蚁' },
+  { name:'橡皮',   icon:'🟫', value:3,   unit:'cm', color:0xf472b6, size:0.5,  shape:'box',       desc:'一块橡皮' },
+  { name:'铅笔',   icon:'✏️', value:18,  unit:'cm', color:0xfbbf24, size:0.7,  shape:'cylinder',  desc:'一支铅笔' },
+  { name:'尺子',   icon:'📏', value:20,  unit:'cm', color:0x60a5fa, size:0.9,  shape:'box',       desc:'一把尺子' },
+  { name:'书本',   icon:'📘', value:26,  unit:'cm', color:0x4ade80, size:1.1,  shape:'box',       desc:'一本数学书' },
+  { name:'课桌',   icon:'🪑', value:60,  unit:'cm', color:0xa78bfa, size:1.5,  shape:'box',       desc:'一张课桌' },
+  { name:'门',     icon:'🚪', value:2,   unit:'m',  color:0xfb923c, size:2.0,  shape:'box',       desc:'教室的门' },
+  { name:'教室',   icon:'🏫', value:10,  unit:'m',  color:0x38bdf8, size:3.0,  shape:'wirebox',   desc:'一间教室' },
+  { name:'操场',   icon:'🏃', value:200, unit:'m',  color:0x2dd4bf, size:4.0,  shape:'ring',      desc:'学校操场' },
+  { name:'城市',   icon:'🏙️', value:5,   unit:'km', color:0xfacc15, size:5.0,  shape:'cone',      desc:'两座城市之间' },
+];
+
+let score = 0, answered = new Set(), currentObj = null, gameStarted = false;
+
+// ===== Three.js 场景 =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f172a);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 10, 18);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.minDistance = 5;
+controls.maxDistance = 35;
+controls.target.set(0, 1.5, 0);
+
+// 灯光
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const dl = new THREE.DirectionalLight(0xffffff, 0.8);
+dl.position.set(5, 15, 8);
+dl.castShadow = true;
+dl.shadow.mapSize.set(2048, 2048);
+scene.add(dl);
+const pl = new THREE.PointLight(0x3b82f6, 0.5, 25);
+pl.position.set(0, 6, 0);
+scene.add(pl);
+
+// 地面
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 20),
+  new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.9 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// 测量带（发光底座）
+const strip = new THREE.Mesh(
+  new THREE.BoxGeometry(26, 0.15, 3),
+  new THREE.MeshStandardMaterial({ color:0x1e3a5f, roughness:0.8, metalness:0.2 })
+);
+strip.position.y = 0.08;
+strip.receiveShadow = true;
+scene.add(strip);
+
+// 刻度线
+for (let i = -12; i <= 12; i++) {
+  const h = i % 5 === 0 ? 0.4 : 0.2;
+  const mark = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, h, 0.04),
+    new THREE.MeshStandardMaterial({ color:0x64748b })
+  );
+  mark.position.set(i * 2, h/2 + 0.15, 1.6);
+  scene.add(mark);
+  if (i % 5 === 0 && i !== 0) {
+    // 数字用简单方块代替
+    const num = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.05, 0.3),
+      new THREE.MeshStandardMaterial({ color:0x3b82f6, emissive:0x3b82f6, emissiveIntensity:0.5 })
+    );
+    num.position.set(i * 2, 0.4, 1.8);
+    scene.add(num);
+  }
+}
+
+// ===== 创建物体 =====
+const meshes = [];
+const labels = [];
+
+function makeLabel(text, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(30,41,59,0.9)';
+  ctx.beginPath(); ctx.moveTo(12,0); ctx.lineTo(244,0); ctx.arcTo(256,0,256,12,12); ctx.lineTo(256,52); ctx.arcTo(256,64,244,64,12); ctx.lineTo(12,64); ctx.arcTo(0,64,0,52,12); ctx.lineTo(0,12); ctx.arcTo(0,0,12,0,12); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = color ? '#' + new THREE.Color(color).getHexString() : '#60a5fa';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12,0); ctx.lineTo(244,0); ctx.arcTo(256,0,256,12,12); ctx.lineTo(256,52); ctx.arcTo(256,64,244,64,12); ctx.lineTo(12,64); ctx.arcTo(0,64,0,52,12); ctx.lineTo(0,12); ctx.arcTo(0,0,12,0,12); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 32);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.5, 0.6, 1);
+  return sprite;
+}
+
+DATA.forEach((d, i) => {
+  const x = (i - 4.5) * 2.5;
+  let geo, mat, mesh;
+  const s = d.size;
+  
+  if (d.shape === 'sphere') {
+    geo = new THREE.SphereGeometry(s * 0.35, 32, 32);
+  } else if (d.shape === 'cylinder') {
+    geo = new THREE.CylinderGeometry(s * 0.12, s * 0.12, s * 1.2, 24);
+  } else if (d.shape === 'wirebox') {
+    geo = new THREE.BoxGeometry(s, s * 0.7, s);
+  } else if (d.shape === 'ring') {
+    geo = new THREE.RingGeometry(s * 0.7, s, 48);
+  } else if (d.shape === 'cone') {
+    geo = new THREE.ConeGeometry(s * 0.3, s * 1.2, 6);
+  } else {
+    geo = new THREE.BoxGeometry(s * 0.9, s * 0.35, s * 0.5);
+  }
+  
+  if (d.shape === 'wirebox') {
+    mat = new THREE.MeshBasicMaterial({ color:d.color, wireframe:true, transparent:true, opacity:0.7 });
+  } else if (d.shape === 'ring') {
+    mat = new THREE.MeshStandardMaterial({ color:d.color, side:THREE.DoubleSide, roughness:0.5 });
+  } else {
+    mat = new THREE.MeshStandardMaterial({ color:d.color, roughness:0.4, metalness:0.2 });
+  }
+  
+  mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, s * 0.4 + 0.3, 0);
+  if (d.shape === 'cylinder') mesh.rotation.z = Math.PI / 2;
+  if (d.shape === 'ring') mesh.rotation.x = -Math.PI / 2;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData = { ...d, idx:i, baseY: s * 0.4 + 0.3 };
+  scene.add(mesh);
+  meshes.push(mesh);
+  
+  // 发光底座
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(s * 0.5, s * 0.5, 0.08, 32),
+    new THREE.MeshStandardMaterial({ color:d.color, transparent:true, opacity:0.25 })
+  );
+  base.position.set(x, 0.19, 0);
+  scene.add(base);
+  mesh.userData.base = base;
+  
+  // 标签
+  const label = makeLabel(`${d.icon} ${d.name}`, d.color);
+  label.position.set(x, s * 0.9 + 1.2, 0);
+  scene.add(label);
+  labels.push(label);
+});
+
+// ===== 粒子 =====
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(150 * 3);
+for (let i = 0; i < 150; i++) {
+  pPos[i*3] = (Math.random()-0.5) * 30;
+  pPos[i*3+1] = Math.random() * 12;
+  pPos[i*3+2] = (Math.random()-0.5) * 10;
+}
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({ color:0x60a5fa, size:0.06, transparent:true, opacity:0.4 });
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// ===== 交互 =====
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function onMove(e) {
+  mouse.x = (e.clientX/window.innerWidth)*2-1;
+  mouse.y = -(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(meshes);
+  document.body.style.cursor = hits.length > 0 && gameStarted && !answered.has(hits[0].object.userData.name) ? 'pointer' : 'default';
+  meshes.forEach(m => {
+    if (answered.has(m.userData.name)) return;
+    const hit = hits.length > 0 && hits[0].object === m;
+    const tgt = hit ? 1.2 : 1;
+    m.scale.lerp(new THREE.Vector3(tgt,tgt,tgt), 0.12);
+  });
+}
+
+function onClick(e) {
+  if (!gameStarted) return;
+  if (document.getElementById('q-panel').classList.contains('active')) return;
+  mouse.x = (e.clientX/window.innerWidth)*2-1;
+  mouse.y = -(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(meshes);
+  if (hits.length > 0) {
+    const obj = hits[0].object;
+    if (answered.has(obj.userData.name)) return;
+    showQ(obj.userData);
+  }
+}
+
+window.addEventListener('pointermove', onMove);
+window.addEventListener('click', onClick);
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ===== 动画 =====
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  controls.update();
+  
+  meshes.forEach((m, i) => {
+    if (answered.has(m.userData.name)) return;
+    m.position.y = m.userData.baseY + Math.sin(t * 1.5 + i * 0.8) * 0.12;
+    m.rotation.y += 0.008;
+  });
+  
+  labels.forEach((l, i) => {
+    l.position.y = meshes[i].userData.baseY + meshes[i].userData.size * 0.5 + 1.0 + Math.sin(t * 1.5 + i * 0.8) * 0.12;
+  });
+  
+  const pp = particles.geometry.attributes.position.array;
+  for (let i = 0; i < 150; i++) {
+    pp[i*3+1] -= 0.008;
+    if (pp[i*3+1] < 0) pp[i*3+1] = 12;
+  }
+  particles.geometry.attributes.position.needsUpdate = true;
+  
+  renderer.render(scene, camera);
+}
+animate();
+
+// ===== 游戏逻辑 =====
+window.startGame = function() {
+  document.getElementById('start-panel').style.display = 'none';
+  gameStarted = true;
+};
+
+function showQ(data) {
+  currentObj = data;
+  document.getElementById('q-icon').textContent = data.icon;
+  document.getElementById('q-title').textContent = data.desc;
+  document.getElementById('q-desc').textContent = `这个${data.name}的长度约 ${data.value}`;
+  document.getElementById('q-value').textContent = `${data.value} ___`;
+  document.getElementById('result-msg').className = 'result-msg';
+  document.getElementById('next-btn').classList.remove('active');
+  document.querySelectorAll('#q-options .opt-btn').forEach(b => {
+    b.classList.remove('correct','wrong');
+    b.disabled = false;
+    b.style.pointerEvents = 'auto';
+  });
+  document.getElementById('q-panel').classList.add('active');
+}
+
+window.checkA = function(unit, btn) {
+  if (!currentObj) return;
+  const ok = unit === currentObj.unit;
+  const btns = document.querySelectorAll('#q-options .opt-btn');
+  const map = {mm:0, cm:1, dm:2, m:3, km:4};
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    b.style.pointerEvents = 'none';
+    if (i === map[currentObj.unit]) b.classList.add('correct');
+    else if (b === btn && !ok) b.classList.add('wrong');
+  });
+  
+  const msg = document.getElementById('result-msg');
+  if (ok) {
+    score += 10;
+    document.getElementById('score').textContent = score;
+    msg.className = 'result-msg ok';
+    msg.textContent = `🎉 答对了！${currentObj.name}长约 ${currentObj.value} ${currentObj.unit}`;
+    markDone(currentObj.name, true);
+  } else {
+    msg.className = 'result-msg err';
+    msg.textContent = `❌ 不对哦！正确答案是 ${currentObj.value} ${currentObj.unit}`;
+    markDone(currentObj.name, false);
+  }
+  document.getElementById('next-btn').classList.add('active');
+};
+
+function markDone(name, ok) {
+  answered.add(name);
+  const mesh = meshes.find(m => m.userData.name === name);
+  if (mesh) {
+    const c = ok ? 0x22c55e : 0xef4444;
+    if (mesh.userData.shape === 'wirebox') {
+      mesh.material.color = new THREE.Color(c);
+    } else {
+      mesh.material.emissive = new THREE.Color(c);
+      mesh.material.emissiveIntensity = 0.6;
+    }
+    if (mesh.userData.base) {
+      mesh.userData.base.material.color = new THREE.Color(c);
+      mesh.userData.base.material.opacity = 0.5;
+    }
+  }
+}
+
+window.nextQ = function() {
+  document.getElementById('q-panel').classList.remove('active');
+  currentObj = null;
+  if (answered.size >= DATA.length) {
+    setTimeout(() => {
+      const max = DATA.length * 10;
+      document.getElementById('finish-text').textContent = 
+        `得分 ${score} / ${max} 分\n${score >= max*0.8 ? '太棒了！完全掌握了长度单位！' : score >= max*0.5 ? '不错！继续加油！' : '再试一次，你会更好的！'}`;
+      document.getElementById('finish-panel').classList.add('active');
+    }, 400);
+  }
+};
+
+window.restartGame = function() {
+  score = 0;
+  answered.clear();
+  document.getElementById('score').textContent = '0';
+  document.getElementById('finish-panel').classList.remove('active');
+  meshes.forEach(m => {
+    if (m.userData.shape === 'wirebox') {
+      m.material.color = new THREE.Color(m.userData.color);
+    } else {
+      m.material.emissive = new THREE.Color(0x000000);
+      m.material.emissiveIntensity = 0;
+    }
+    if (m.userData.base) {
+      m.userData.base.material.color = new THREE.Color(m.userData.color);
+      m.userData.base.material.opacity = 0.25;
+    }
+  });
+  controls.reset();
+  camera.position.set(0, 10, 18);
+  controls.target.set(0, 1.5, 0);
+};
+</script>
+</body>
+</html>

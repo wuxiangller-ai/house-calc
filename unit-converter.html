@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>单位换算实验室 🔬</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { font-family:'Microsoft YaHei','PingFang SC',sans-serif; background:#0f172a; min-height:100vh; color:#e2e8f0; overflow-x:hidden; }
+
+/* 顶部 */
+.header { text-align:center; padding:20px 16px 10px; }
+.header h1 { font-size:22px; font-weight:bold; color:#e2e8f0; }
+.header p { font-size:13px; color:#94a3b8; margin-top:4px; }
+
+/* 标签页 */
+.tabs { display:flex; justify-content:center; gap:8px; padding:12px 16px; }
+.tab { padding:10px 20px; border-radius:12px; background:#1e293b; color:#94a3b8; font-size:15px; font-weight:bold; border:1px solid #334155; cursor:pointer; transition:all 0.25s; }
+.tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; box-shadow:0 4px 16px rgba(59,130,246,0.35); }
+.tab:active { transform:scale(0.96); }
+
+/* 主卡片 */
+.card { background:#1e293b; border-radius:20px; margin:0 16px 16px; padding:20px; border:1px solid #334155; }
+.card-title { font-size:16px; font-weight:bold; color:#e2e8f0; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+
+/* 换算器 */
+.converter { display:flex; flex-direction:column; gap:12px; }
+.row { display:flex; align-items:center; gap:8px; }
+.row input { flex:1; padding:14px 16px; border-radius:14px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:18px; font-weight:bold; text-align:center; outline:none; transition:border-color 0.2s; }
+.row input:focus { border-color:#3b82f6; }
+.row select { padding:14px 10px; border-radius:14px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:15px; font-weight:bold; outline:none; min-width:80px; }
+.row select:focus { border-color:#3b82f6; }
+.swap-btn { width:44px; height:44px; border-radius:12px; background:#3b82f6; color:#fff; border:none; font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform 0.3s; }
+.swap-btn:active { transform:rotate(180deg); }
+.equal { text-align:center; font-size:28px; color:#3b82f6; font-weight:bold; margin:4px 0; }
+.result-box { background:#0f172a; border-radius:14px; padding:16px; text-align:center; border:1px solid #334155; }
+.result-value { font-size:28px; font-weight:bold; color:#4ade80; }
+.result-unit { font-size:15px; color:#94a3b8; margin-top:4px; }
+.result-formula { font-size:13px; color:#64748b; margin-top:8px; padding-top:8px; border-top:1px solid #334155; }
+
+/* 可视化 */
+.viz-box { margin-top:16px; padding:16px; background:#0f172a; border-radius:14px; border:1px solid #334155; }
+.viz-title { font-size:13px; color:#64748b; margin-bottom:10px; text-align:center; }
+.viz-canvas { width:100%; height:140px; border-radius:10px; background:#0f172a; }
+
+/* 进率提示 */
+.rates { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.rate-tag { padding:6px 12px; border-radius:20px; background:#1e293b; border:1px solid #334155; font-size:12px; color:#94a3b8; }
+.rate-tag strong { color:#60a5fa; }
+
+/* 练习模式 */
+.practice { margin-top:20px; }
+.q-box { background:#0f172a; border-radius:14px; padding:18px; border:1px solid #334155; margin-bottom:12px; }
+.q-text { font-size:17px; font-weight:bold; color:#e2e8f0; text-align:center; margin-bottom:14px; }
+.q-input-row { display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap; }
+.q-input-row input { width:90px; padding:12px; border-radius:12px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:18px; font-weight:bold; text-align:center; outline:none; }
+.q-input-row input:focus { border-color:#3b82f6; }
+.q-input-row span { font-size:18px; color:#94a3b8; }
+.check-btn { padding:12px 32px; border-radius:12px; background:#3b82f6; color:#fff; font-size:16px; font-weight:bold; border:none; cursor:pointer; margin-top:12px; width:100%; }
+.check-btn:active { transform:scale(0.97); }
+.fb { text-align:center; margin-top:10px; padding:10px; border-radius:10px; font-weight:bold; font-size:15px; display:none; }
+.fb.ok { display:block; background:rgba(34,197,94,0.12); color:#4ade80; }
+.fb.err { display:block; background:rgba(239,68,68,0.12); color:#f87171; }
+.next-btn { padding:10px 24px; border-radius:10px; background:#1e293b; color:#e2e8f0; font-size:14px; font-weight:bold; border:1px solid #334155; cursor:pointer; margin-top:10px; width:100%; display:none; }
+.next-btn.active { display:block; }
+
+/* 练习统计 */
+.stats { display:flex; justify-content:center; gap:16px; margin-bottom:14px; }
+.stat { text-align:center; }
+.stat .num { font-size:20px; font-weight:bold; color:#3b82f6; }
+.stat .label { font-size:11px; color:#64748b; }
+
+/* 动画 */
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+.card { animation:slideUp 0.4s ease; }
+
+/* 移动端适配 */
+@media(max-width:380px) {
+  .tab { padding:8px 14px; font-size:13px; }
+  .result-value { font-size:22px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔬 单位换算实验室</h1>
+  <p>长度 · 面积 · 体积 一站式换算 & 练习</p>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-cat="length" onclick="switchTab('length')">📏 长度</div>
+  <div class="tab" data-cat="area" onclick="switchTab('area')">📐 面积</div>
+  <div class="tab" data-cat="volume" onclick="switchTab('volume')">📦 体积</div>
+</div>
+
+<!-- 换算器 -->
+<div class="card">
+  <div class="card-title">⚡ 快速换算</div>
+  <div class="converter">
+    <div class="row">
+      <input type="number" id="in-val" value="1" oninput="doConvert()">
+      <select id="in-unit" onchange="doConvert()"></select>
+    </div>
+    <div class="equal">↓</div>
+    <div class="row" style="justify-content:center;">
+      <button class="swap-btn" onclick="swapUnits()">⇄</button>
+    </div>
+    <div class="equal">↓</div>
+    <div class="row">
+      <input type="number" id="out-val" readonly>
+      <select id="out-unit" onchange="doConvert()"></select>
+    </div>
+    <div class="result-box">
+      <div class="result-value" id="result-display">-</div>
+      <div class="result-unit" id="result-unit">选择单位</div>
+      <div class="result-formula" id="result-formula"></div>
+    </div>
+  </div>
+  <div class="viz-box">
+    <div class="viz-title">📊 可视化对比</div>
+    <canvas id="viz-canvas" class="viz-canvas"></canvas>
+  </div>
+  <div class="rates" id="rate-tags"></div>
+</div>
+
+<!-- 练习 -->
+<div class="card">
+  <div class="card-title">🎯 换算练习</div>
+  <div class="stats">
+    <div class="stat"><div class="num" id="st-total">0</div><div class="label">已答</div></div>
+    <div class="stat"><div class="num" id="st-right">0</div><div class="label">正确</div></div>
+    <div class="stat"><div class="num" id="st-rate">0%</div><div class="label">正确率</div></div>
+  </div>
+  <div class="practice" id="practice-box">
+    <div class="q-box">
+      <div class="q-text" id="q-text">点击"开始练习"生成题目</div>
+      <div class="q-input-row">
+        <input type="number" id="q-ans" placeholder="?" onkeydown="if(event.key==='Enter')checkQ()">
+        <span id="q-target-unit">单位</span>
+      </div>
+      <button class="check-btn" id="check-btn" onclick="checkQ()">开始练习</button>
+      <div class="fb" id="q-fb"></div>
+      <button class="next-btn" id="next-btn" onclick="nextQ()">下一题 ➡️</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 单位定义 ==========
+const UNITS = {
+  length: {
+    name: '长度',
+    base: 'm',
+    units: {
+      mm: { name: '毫米', factor: 0.001 },
+      cm: { name: '厘米', factor: 0.01 },
+      dm: { name: '分米', factor: 0.1 },
+      m:  { name: '米',   factor: 1 },
+      km: { name: '千米', factor: 1000 }
+    },
+    rates: ['1 cm = 10 mm', '1 dm = 10 cm', '1 m = 10 dm', '1 km = 1000 m'],
+    viz: 'ruler'
+  },
+  area: {
+    name: '面积',
+    base: 'm2',
+    units: {
+      'cm2': { name: '平方厘米', factor: 0.0001 },
+      'dm2': { name: '平方分米', factor: 0.01 },
+      'm2':  { name: '平方米',   factor: 1 },
+      'ha':  { name: '公顷',     factor: 10000 },
+      'km2': { name: '平方千米', factor: 1000000 }
+    },
+    rates: ['1 cm² = 100 mm²', '1 dm² = 100 cm²', '1 m² = 100 dm²', '1 公顷 = 10000 m²', '1 km² = 100 公顷'],
+    viz: 'square'
+  },
+  volume: {
+    name: '体积',
+    base: 'm3',
+    units: {
+      'cm3': { name: '立方厘米', factor: 0.000001 },
+      'dm3': { name: '立方分米', factor: 0.001 },
+      'm3':  { name: '立方米',   factor: 1 },
+      'ml':  { name: '毫升',     factor: 0.000001 },
+      'l':   { name: '升',       factor: 0.001 }
+    },
+    rates: ['1 cm³ = 1000 mm³', '1 dm³ = 1000 cm³', '1 m³ = 1000 dm³', '1 L = 1 dm³', '1 mL = 1 cm³'],
+    viz: 'cube'
+  }
+};
+
+let currentCat = 'length';
+let stats = { total: 0, right: 0 };
+let currentQ = null;
+
+// ========== 标签切换 ==========
+function switchTab(cat) {
+  currentCat = cat;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.cat === cat));
+  populateSelects();
+  doConvert();
+  updateRates();
+  drawViz();
+  resetPractice();
+}
+
+function populateSelects() {
+  const u = UNITS[currentCat].units;
+  const opts = Object.entries(u).map(([k,v]) => `<option value="${k}">${v.name} (${k})</option>`).join('');
+  document.getElementById('in-unit').innerHTML = opts;
+  document.getElementById('out-unit').innerHTML = opts;
+  const keys = Object.keys(u);
+  document.getElementById('in-unit').value = keys[0];
+  document.getElementById('out-unit').value = keys[keys.length-1];
+}
+
+function updateRates() {
+  document.getElementById('rate-tags').innerHTML = UNITS[currentCat].rates.map(r => `<span class="rate-tag">${r}</span>`).join('');
+}
+
+// ========== 换算逻辑 ==========
+function doConvert() {
+  const val = parseFloat(document.getElementById('in-val').value);
+  const from = document.getElementById('in-unit').value;
+  const to = document.getElementById('out-unit').value;
+  const u = UNITS[currentCat].units;
+
+  if (isNaN(val)) {
+    document.getElementById('result-display').textContent = '-';
+    document.getElementById('result-unit').textContent = '请输入数值';
+    document.getElementById('result-formula').textContent = '';
+    document.getElementById('out-val').value = '';
+    drawViz();
+    return;
+  }
+
+  const baseVal = val * u[from].factor;
+  const result = baseVal / u[to].factor;
+
+  // 格式化结果
+  let display;
+  if (result === 0) display = '0';
+  else if (result >= 10000 || result < 0.001) display = result.toExponential(4);
+  else if (Number.isInteger(result)) display = result.toString();
+  else display = parseFloat(result.toFixed(6)).toString();
+
+  document.getElementById('out-val').value = display;
+  document.getElementById('result-display').textContent = display;
+  document.getElementById('result-unit').textContent = `${u[to].name} (${to})`;
+
+  const ratio = u[from].factor / u[to].factor;
+  let formula;
+  if (ratio >= 1) formula = `1 ${from} = ${formatNum(ratio)} ${to}`;
+  else formula = `1 ${to} = ${formatNum(1/ratio)} ${from}`;
+  document.getElementById('result-formula').textContent = `换算关系：${formula}`;
+
+  drawViz(val, from, result, to);
+}
+
+function formatNum(n) {
+  if (n >= 10000 || n < 0.001) return n.toExponential(3);
+  return parseFloat(n.toFixed(6)).toString();
+}
+
+function swapUnits() {
+  const a = document.getElementById('in-unit').value;
+  const b = document.getElementById('out-unit').value;
+  document.getElementById('in-unit').value = b;
+  document.getElementById('out-unit').value = a;
+  doConvert();
+}
+
+// ========== 可视化 ==========
+const vizCanvas = document.getElementById('viz-canvas');
+const vizCtx = vizCanvas.getContext('2d');
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = vizCanvas.getBoundingClientRect();
+  vizCanvas.width = rect.width * dpr;
+  vizCanvas.height = rect.height * dpr;
+  vizCtx.scale(dpr, dpr);
+  drawViz();
+}
+
+function drawViz(val, fromUnit, result, toUnit) {
+  const rect = vizCanvas.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+  vizCtx.clearRect(0, 0, w, h);
+
+  const u = UNITS[currentCat].units;
+  const type = UNITS[currentCat].viz;
+
+  if (type === 'ruler') {
+    drawRuler(w, h, val, fromUnit, result, toUnit, u);
+  } else if (type === 'square') {
+    drawSquare(w, h, val, fromUnit, result, toUnit, u);
+  } else {
+    drawCube(w, h, val, fromUnit, result, toUnit, u);
+  }
+}
+
+function drawRuler(w, h, val, fromUnit, result, toUnit, u) {
+  // 画两条水平对比线
+  const y1 = h * 0.3;
+  const y2 = h * 0.7;
+  const pad = 20;
+  const maxW = w - pad * 2;
+
+  // 归一化到 mm
+  const mm1 = (val || 1) * u[fromUnit].factor * 1000;
+  const mm2 = (result || 1) * u[toUnit].factor * 1000;
+  const maxMm = Math.max(mm1, mm2, 1);
+  const scale = maxW / Math.min(maxMm * 1.2, maxW);
+
+  // 第一条
+  vizCtx.fillStyle = '#3b82f6';
+  vizCtx.fillRect(pad, y1 - 6, Math.min(mm1 * scale, maxW), 12);
+  vizCtx.fillStyle = '#60a5fa';
+  vizCtx.font = 'bold 12px sans-serif';
+  vizCtx.fillText(`${val || 1} ${fromUnit}`, pad, y1 - 10);
+
+  // 第二条
+  vizCtx.fillStyle = '#4ade80';
+  vizCtx.fillRect(pad, y2 - 6, Math.min(mm2 * scale, maxW), 12);
+  vizCtx.fillStyle = '#86efac';
+  vizCtx.fillText(`${result ? parseFloat(result.toFixed(4)) : 1} ${toUnit}`, pad, y2 - 10);
+
+  // 刻度尺底
+  vizCtx.strokeStyle = '#334155';
+  vizCtx.lineWidth = 1;
+  vizCtx.beginPath();
+  vizCtx.moveTo(pad, h - 10);
+  vizCtx.lineTo(w - pad, h - 10);
+  vizCtx.stroke();
+
+  // 小刻度
+  const step = maxMm > 1000 ? 100 : maxMm > 100 ? 10 : 1;
+  for (let i = 0; i <= maxMm; i += step) {
+    const x = pad + i * scale;
+    if (x > w - pad) break;
+    vizCtx.beginPath();
+    vizCtx.moveTo(x, h - 10);
+    vizCtx.lineTo(x, h - 14);
+    vizCtx.stroke();
+  }
+}
+
+function drawSquare(w, h, val, fromUnit, result, toUnit, u) {
+  const cx = w / 2;
+  const cy = h / 2;
+  const mm1 = (val || 1) * u[fromUnit].factor * 1000; // 归一化到 mm
+  const mm2 = (result || 1) * u[toUnit].factor * 1000;
+  const maxMm = Math.max(mm1, mm2, 1);
+  const s = Math.min(w, h) * 0.35;
+  const scale = s / Math.sqrt(maxMm);
+
+  // 原单位方块
+  const s1 = Math.max(4, Math.sqrt(mm1) * scale);
+  vizCtx.fillStyle = 'rgba(59,130,246,0.35)';
+  vizCtx.strokeStyle = '#3b82f6';
+  vizCtx.lineWidth = 2;
+  vizCtx.fillRect(cx - s1 - 10, cy - s1/2, s1, s1);
+  vizCtx.strokeRect(cx - s1 - 10, cy - s1/2, s1, s1);
+  vizCtx.fillStyle = '#60a5fa';
+  vizCtx.font = 'bold 11px sans-serif';
+  vizCtx.textAlign = 'center';
+  vizCtx.fillText(`${val || 1} ${fromUnit}`, cx - s1/2 - 10, cy + s1/2 + 14);
+
+  // 目标单位方块
+  const s2 = Math.max(4, Math.sqrt(mm2) * scale);
+  vizCtx.fillStyle = 'rgba(74,222,128,0.35)';
+  vizCtx.strokeStyle = '#4ade80';
+  vizCtx.fillRect(cx + 10, cy - s2/2, s2, s2);
+  vizCtx.strokeRect(cx + 10, cy - s2/2, s2, s2);
+  vizCtx.fillStyle = '#86efac';
+  vizCtx.fillText(`${result ? parseFloat(result.toFixed(4)) : 1} ${toUnit}`, cx + s2/2 + 10, cy + s2/2 + 14);
+
+  vizCtx.textAlign = 'left';
+}
+
+function drawCube(w, h, val, fromUnit, result, toUnit, u) {
+  const cx = w / 2;
+  const cy = h / 2;
+  const mm1 = (val || 1) * u[fromUnit].factor * 1000;
+  const mm2 = (result || 1) * u[toUnit].factor * 1000;
+  const maxMm = Math.max(mm1, mm2, 1);
+  const s = Math.min(w, h) * 0.3;
+  const scale = s / Math.cbrt(maxMm);
+
+  // 画3D风格的立方体
+  function drawCube3D(x, y, side, color, fillColor, label) {
+    const iso = 0.5; // 等轴测角度
+    const dx = side * iso;
+    const dy = side * iso * 0.6;
+
+    // 右面
+    vizCtx.fillStyle = shadeColor(fillColor, -20);
+    vizCtx.beginPath();
+    vizCtx.moveTo(x + side, y);
+    vizCtx.lineTo(x + side + dx, y - dy);
+    vizCtx.lineTo(x + side + dx, y - dy + side);
+    vizCtx.lineTo(x + side, y + side);
+    vizCtx.closePath();
+    vizCtx.fill();
+    vizCtx.strokeStyle = color;
+    vizCtx.lineWidth = 1.5;
+    vizCtx.stroke();
+
+    // 顶面
+    vizCtx.fillStyle = shadeColor(fillColor, 20);
+    vizCtx.beginPath();
+    vizCtx.moveTo(x, y);
+    vizCtx.lineTo(x + dx, y - dy);
+    vizCtx.lineTo(x + side + dx, y - dy);
+    vizCtx.lineTo(x + side, y);
+    vizCtx.closePath();
+    vizCtx.fill();
+    vizCtx.stroke();
+
+    // 前面
+    vizCtx.fillStyle = fillColor;
+    vizCtx.fillRect(x, y, side, side);
+    vizCtx.strokeRect(x, y, side, side);
+
+    // 标签
+    vizCtx.fillStyle = '#e2e8f0';
+    vizCtx.font = 'bold 11px sans-serif';
+    vizCtx.textAlign = 'center';
+    vizCtx.fillText(label, x + side/2, y + side + 14);
+    vizCtx.textAlign = 'left';
+  }
+
+  const s1 = Math.max(8, Math.cbrt(mm1) * scale);
+  const s2 = Math.max(8, Math.cbrt(mm2) * scale);
+
+  drawCube3D(cx - s1 - 25, cy - s1/2 + 10, s1, '#3b82f6', 'rgba(59,130,246,0.3)', `${val || 1} ${fromUnit}`);
+  drawCube3D(cx + 25, cy - s2/2 + 10, s2, '#4ade80', 'rgba(74,222,128,0.3)', `${result ? parseFloat(result.toFixed(4)) : 1} ${toUnit}`);
+}
+
+function shadeColor(color, percent) {
+  // 简单的 rgba 调整
+  if (color.startsWith('rgba')) {
+    const parts = color.match(/[\d.]+/g);
+    if (!parts) return color;
+    const r = Math.max(0, Math.min(255, parseInt(parts[0]) + percent * 2.55));
+    const g = Math.max(0, Math.min(255, parseInt(parts[1]) + percent * 2.55));
+    const b = Math.max(0, Math.min(255, parseInt(parts[2]) + percent * 2.55));
+    const a = parts[3] || 1;
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  return color;
+}
+
+// ========== 练习 ==========
+function resetPractice() {
+  currentQ = null;
+  document.getElementById('q-text').textContent = '点击"开始练习"生成题目';
+  document.getElementById('q-ans').value = '';
+  document.getElementById('q-target-unit').textContent = '单位';
+  document.getElementById('check-btn').textContent = '开始练习';
+  document.getElementById('check-btn').onclick = startPractice;
+  document.getElementById('q-fb').className = 'fb';
+  document.getElementById('next-btn').classList.remove('active');
+}
+
+function startPractice() {
+  generateQ();
+  document.getElementById('check-btn').textContent = '提交答案';
+  document.getElementById('check-btn').onclick = checkQ;
+  document.getElementById('q-fb').className = 'fb';
+  document.getElementById('next-btn').classList.remove('active');
+}
+
+function generateQ() {
+  const u = UNITS[currentCat].units;
+  const keys = Object.keys(u);
+  const from = keys[Math.floor(Math.random() * keys.length)];
+  let to = keys[Math.floor(Math.random() * keys.length)];
+  while (to === from) to = keys[Math.floor(Math.random() * keys.length)];
+
+  // 生成一个好看的数值
+  let val;
+  if (Math.random() > 0.5) {
+    val = Math.floor(Math.random() * 90) + 1;
+    if (Math.random() > 0.7) val = Math.floor(Math.random() * 9 + 1) * 10;
+  } else {
+    val = parseFloat((Math.random() * 9.9 + 0.1).toFixed(1));
+  }
+
+  // 确保答案是整数或一位小数
+  const base = val * u[from].factor;
+  const ans = base / u[to].factor;
+  if (ans > 100000 || ans < 0.001) return generateQ();
+
+  currentQ = { val, from, to, ans, fromName: u[from].name, toName: u[to].name };
+  document.getElementById('q-text').textContent = `${val} ${u[from].name} = ? ${u[to].name}`;
+  document.getElementById('q-target-unit').textContent = u[to].name;
+  document.getElementById('q-ans').value = '';
+  document.getElementById('q-ans').focus();
+}
+
+function checkQ() {
+  if (!currentQ) { startPractice(); return; }
+  const input = parseFloat(document.getElementById('q-ans').value);
+  if (isNaN(input)) {
+    document.getElementById('q-fb').className = 'fb err';
+    document.getElementById('q-fb').textContent = '请输入数字答案';
+    return;
+  }
+
+  const correct = Math.abs(input - currentQ.ans) < 0.01;
+  stats.total++;
+  if (correct) stats.right++;
+  updateStats();
+
+  const fb = document.getElementById('q-fb');
+  if (correct) {
+    fb.className = 'fb ok';
+    fb.textContent = `🎉 答对了！${currentQ.val} ${currentQ.fromName} = ${formatNice(currentQ.ans)} ${currentQ.toName}`;
+  } else {
+    fb.className = 'fb err';
+    fb.textContent = `❌ 不对哦！正确答案是 ${formatNice(currentQ.ans)} ${currentQ.toName}`;
+  }
+  document.getElementById('next-btn').classList.add('active');
+}
+
+function formatNice(n) {
+  if (Number.isInteger(n)) return n.toString();
+  const s = n.toFixed(4);
+  return parseFloat(s).toString();
+}
+
+function nextQ() {
+  generateQ();
+  document.getElementById('q-fb').className = 'fb';
+  document.getElementById('next-btn').classList.remove('active');
+}
+
+function updateStats() {
+  document.getElementById('st-total').textContent = stats.total;
+  document.getElementById('st-right').textContent = stats.right;
+  document.getElementById('st-rate').textContent = stats.total > 0 ? Math.round(stats.right/stats.total*100) + '%' : '0%';
+}
+
+// ========== 初始化 ==========
+populateSelects();
+updateRates();
+window.addEventListener('resize', () => { resizeCanvas(); });
+setTimeout(resizeCanvas, 100);
+
+// 输入框回车提交
+document.getElementById('q-ans').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkQ();
+});
+</script>
+</body>
+</html>

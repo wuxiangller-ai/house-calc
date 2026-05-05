@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>度量单位大冒险 🎯</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+body { font-family: 'ZCOOL KuaiLe', -apple-system, BlinkMacSystemFont, sans-serif; background: #fef9c3; }
+.card { background: white; border-radius: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 20px; margin-bottom: 16px; transition: all 0.3s; }
+.btn-game { padding: 16px 28px; border-radius: 16px; font-size: 18px; font-weight: bold; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 0 rgba(0,0,0,0.15); }
+.btn-game:active { transform: translateY(4px); box-shadow: 0 0 0 rgba(0,0,0,0.15); }
+.btn-blue { background: #60a5fa; color: white; }
+.btn-green { background: #4ade80; color: white; }
+.btn-orange { background: #fb923c; color: white; }
+.btn-purple { background: #c084fc; color: white; }
+.btn-pink { background: #f472b6; color: white; }
+.btn-red { background: #f87171; color: white; }
+.unit-block { display: inline-flex; align-items: center; justify-content: center; border-radius: 16px; font-weight: bold; color: white; transition: all 0.3s; }
+.unit-mm { background: #f472b6; }
+.unit-cm { background: #fb923c; }
+.unit-dm { background: #fbbf24; color: #78350f; }
+.unit-m { background: #4ade80; }
+.unit-km { background: #60a5fa; }
+@keyframes popIn { 0% { transform: scale(0); } 80% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes slideIn { from { transform: translateX(-20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.bounce { animation: bounce 0.6s ease infinite; }
+.slide-in { animation: slideIn 0.4s ease; }
+.water-fill { background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%); border-radius: 0 0 12px 12px; transition: height 0.8s ease; }
+.option-btn { padding: 14px 20px; border-radius: 14px; border: 3px solid #e5e7eb; background: white; font-size: 18px; font-weight: bold; cursor: pointer; transition: all 0.2s; width: 100%; text-align: center; }
+.option-btn:hover { border-color: #60a5fa; background: #eff6ff; }
+.option-btn.correct { border-color: #22c55e; background: #dcfce7; color: #166534; }
+.option-btn.wrong { border-color: #ef4444; background: #fee2e2; color: #991b1b; animation: shake 0.4s ease; }
+.tab-bar { display: flex; gap: 6px; padding: 10px; background: white; border-radius: 20px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tab-btn { flex-shrink: 0; padding: 10px 14px; border-radius: 14px; border: none; font-size: 14px; font-weight: bold; cursor: pointer; background: #f3f4f6; color: #6b7280; transition: all 0.2s; }
+.tab-btn.active { background: #60a5fa; color: white; box-shadow: 0 4px 12px rgba(96,165,250,0.4); }
+.score-badge { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #fef3c7; border-radius: 20px; font-weight: bold; color: #92400e; border: 2px solid #fbbf24; }
+.confetti { position: fixed; width: 10px; height: 10px; border-radius: 50%; animation: fall 3s ease-in forwards; pointer-events: none; z-index: 100; }
+@keyframes fall { 0% { transform: translateY(-10px) rotate(0deg); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+.star { font-size: 32px; color: #d1d5db; transition: all 0.3s; }
+.star.lit { color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,0.5); animation: popIn 0.3s ease; }
+.grid-cell { border: 2px solid #e5e7eb; transition: all 0.3s; }
+.grid-cell.on { background: #a7f3d0; border-color: #34d399; animation: popIn 0.3s ease; }
+</style>
+</head>
+<body class="min-h-screen p-4 pb-8">
+
+<div class="text-center mb-4">
+  <h1 class="text-3xl font-bold text-gray-800 mb-2">🎯 度量单位大冒险</h1>
+  <div class="score-badge"><span>⭐</span><span id="total-score">0</span> 分 <span>🏆</span><span id="total-stars">0</span> 星</div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchMode('learn')">📚 学一学</button>
+  <button class="tab-btn" onclick="switchMode('length')">📏 长度</button>
+  <button class="tab-btn" onclick="switchMode('area')">🔲 面积</button>
+  <button class="tab-btn" onclick="switchMode('vol')">🥤 容量</button>
+  <button class="tab-btn" onclick="switchMode('quiz')">⚡ 挑战</button>
+  <button class="tab-btn" onclick="switchMode('adventure')">🎮 冒险</button>
+</div>
+
+<!-- 学一学 -->
+<div id="mode-learn" class="mode-panel">
+  <div class="card" style="border:3px solid #f472b6;">
+    <h2 class="text-xl font-bold text-gray-800 mb-4">📏 长度单位阶梯</h2>
+    <div class="flex flex-col items-center gap-3 mb-4">
+      <div class="flex items-end gap-2">
+        <div class="unit-block unit-km" style="width:120px;height:72px;font-size:18px;">1 km</div>
+        <div class="text-xl font-bold text-gray-400">=</div>
+        <div class="unit-block unit-m" style="width:100px;height:56px;font-size:15px;">1000 m</div>
+      </div>
+      <div class="flex items-end gap-2">
+        <div class="unit-block unit-m" style="width:100px;height:56px;font-size:15px;">1 m</div>
+        <div class="text-xl font-bold text-gray-400">=</div>
+        <div class="unit-block unit-dm" style="width:80px;height:44px;font-size:13px;">10 dm</div>
+      </div>
+      <div class="flex items-end gap-2">
+        <div class="unit-block unit-dm" style="width:80px;height:44px;font-size:13px;">1 dm</div>
+        <div class="text-xl font-bold text-gray-400">=</div>
+        <div class="unit-block unit-cm" style="width:64px;height:36px;font-size:12px;">10 cm</div>
+      </div>
+      <div class="flex items-end gap-2">
+        <div class="unit-block unit-cm" style="width:64px;height:36px;font-size:12px;">1 cm</div>
+        <div class="text-xl font-bold text-gray-400">=</div>
+        <div class="unit-block unit-mm" style="width:48px;height:28px;font-size:10px;">10 mm</div>
+      </div>
+    </div>
+    <div class="bg-pink-50 p-4 rounded-xl text-center">
+      <p class="text-lg font-bold text-pink-700">📌 记住口诀：千米、米、分米、厘米、毫米</p>
+      <p class="text-gray-600 mt-1">相邻两个单位之间都是 <span class="text-2xl font-bold text-pink-600">×10</span> 的关系！</p>
+    </div>
+  </div>
+
+  <div class="card" style="border:3px solid #4ade80;">
+    <h2 class="text-xl font-bold text-gray-800 mb-4">🔲 面积单位方块</h2>
+    <div class="flex justify-center mb-4">
+      <svg width="220" height="220" viewBox="0 0 220 220">
+        <rect x="10" y="10" width="200" height="200" fill="#dcfce7" stroke="#22c55e" stroke-width="3" rx="8"/>
+        <g stroke="rgba(34,197,94,0.25)" stroke-width="1">
+          <line x1="30" y1="10" x2="30" y2="210"/><line x1="50" y1="10" x2="50" y2="210"/><line x1="70" y1="10" x2="70" y2="210"/><line x1="90" y1="10" x2="90" y2="210"/>
+          <line x1="110" y1="10" x2="110" y2="210"/><line x1="130" y1="10" x2="130" y2="210"/><line x1="150" y1="10" x2="150" y2="210"/><line x1="170" y1="10" x2="170" y2="210"/><line x1="190" y1="10" x2="190" y2="210"/>
+          <line x1="10" y1="30" x2="210" y2="30"/><line x1="10" y1="50" x2="210" y2="50"/><line x1="10" y1="70" x2="210" y2="70"/><line x1="10" y1="90" x2="210" y2="90"/>
+          <line x1="10" y1="110" x2="210" y2="110"/><line x1="10" y1="130" x2="210" y2="130"/><line x1="10" y1="150" x2="210" y2="150"/><line x1="10" y1="170" x2="210" y2="170"/><line x1="10" y1="190" x2="210" y2="190"/>
+        </g>
+        <text x="110" y="115" text-anchor="middle" font-size="16" font-weight="bold" fill="#166534">1 平方米</text>
+      </svg>
+    </div>
+    <div class="text-center space-y-2">
+      <p class="text-lg">1 平方米 = <span class="text-2xl font-bold text-green-600">100</span> 平方分米</p>
+      <p class="text-lg">1 平方分米 = <span class="text-2xl font-bold text-green-600">100</span> 平方厘米</p>
+      <p class="text-lg">所以 1 平方米 = <span class="text-2xl font-bold text-green-600">10000</span> 平方厘米！</p>
+    </div>
+    <div class="bg-green-50 p-4 rounded-xl text-center mt-4">
+      <p class="text-gray-700">💡 <span class="font-bold">小窍门</span>：面积是长度的"平方"，进率是 <span class="text-xl font-bold text-green-600">10×10=100</span></p>
+    </div>
+  </div>
+
+  <div class="card" style="border:3px solid #60a5fa;">
+    <h2 class="text-xl font-bold text-gray-800 mb-4">🥤 容量单位倒水</h2>
+    <div class="flex justify-center gap-8 mb-4">
+      <div class="text-center">
+        <svg width="100" height="140" viewBox="0 0 100 140">
+          <path d="M10,0 L90,0 L85,135 Q85,140 80,140 L20,140 Q15,140 15,135 Z" fill="#f0f9ff" stroke="#3b82f6" stroke-width="3"/>
+          <path d="M15,135 L85,135 L85,100 Q85,95 80,95 L20,95 Q15,95 15,100 Z" fill="#60a5fa" opacity="0.8"/>
+          <text x="50" y="80" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e40af">1 L</text>
+        </svg>
+      </div>
+      <div class="text-3xl font-bold text-gray-400 self-center">=</div>
+      <div class="text-center">
+        <svg width="60" height="70" viewBox="0 0 60 70">
+          <path d="M5,0 L55,0 L52,65 Q52,68 48,68 L12,68 Q8,68 8,65 Z" fill="#eff6ff" stroke="#60a5fa" stroke-width="2"/>
+          <path d="M8,65 L52,65 L52,40 Q52,37 48,37 L12,37 Q8,37 8,40 Z" fill="#3b82f6" opacity="0.7"/>
+          <text x="30" y="30" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e40af">100</text>
+          <text x="30" y="42" text-anchor="middle" font-size="9" fill="#1e40af">mL</text>
+        </svg>
+        <p class="text-xs text-gray-400 mt-1">× 10 杯</p>
+      </div>
+    </div>
+    <div class="bg-blue-50 p-4 rounded-xl text-center">
+      <p class="text-lg font-bold text-blue-700">1 升 (L) = 1000 毫升 (mL)</p>
+      <p class="text-gray-600 mt-1">一瓶矿泉水通常是 <span class="font-bold text-blue-600">500 mL</span>，两瓶就是 <span class="font-bold text-blue-600">1 L</span>！</p>
+    </div>
+  </div>
+</div>
+
+<!-- 长度挑战 -->
+<div id="mode-length" class="mode-panel hidden">
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold text-gray-800">📏 长度单位挑战</h2>
+      <div class="score-badge"><span>⭐</span><span id="len-score">0</span> 分</div>
+    </div>
+    <div id="len-stage" class="text-center">
+      <p class="text-lg text-gray-600 mb-4" id="len-text">点击开始挑战！</p>
+      <div id="len-visual" class="mb-4 flex justify-center items-center min-h-[100px]"></div>
+      <div id="len-options" class="grid grid-cols-2 gap-3 hidden"></div>
+      <button onclick="startLen()" id="len-start" class="btn-game btn-blue">开始挑战</button>
+      <div id="len-feedback" class="hidden mt-4 p-4 rounded-xl text-lg font-bold"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 面积拼图 -->
+<div id="mode-area" class="mode-panel hidden">
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold text-gray-800">🔲 面积拼图</h2>
+      <div class="score-badge"><span>⭐</span><span id="area-score">0</span> 分</div>
+    </div>
+    <div class="text-center mb-4">
+      <p class="text-gray-600 mb-2">点击"切开"看看大正方形里有多少个小正方形！</p>
+      <div id="area-grid" class="flex justify-center mb-4" style="min-height:220px;">
+        <svg id="area-svg" width="220" height="220" viewBox="0 0 220 220">
+          <rect id="area-rect" x="10" y="10" width="200" height="200" fill="#dcfce7" stroke="#22c55e" stroke-width="3" rx="8"/>
+          <text id="area-label" x="110" y="115" text-anchor="middle" font-size="18" font-weight="bold" fill="#166534">1 平方米</text>
+        </svg>
+      </div>
+      <div class="flex gap-3 justify-center flex-wrap">
+        <button onclick="cutArea('dm')" id="btn-dm" class="btn-game btn-green">切成平方分米</button>
+        <button onclick="cutArea('cm')" id="btn-cm" class="btn-game btn-orange hidden">再切成平方厘米</button>
+        <button onclick="resetArea()" class="btn-game btn-red">重来</button>
+      </div>
+      <div id="area-result" class="mt-4 text-lg font-bold text-green-700 min-h-[30px]"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 容量实验 -->
+<div id="mode-vol" class="mode-panel hidden">
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold text-gray-800">🥤 容量倒水实验</h2>
+      <div class="score-badge"><span>⭐</span><span id="vol-score">0</span> 分</div>
+    </div>
+    <div class="text-center mb-4">
+      <p class="text-gray-600">用 100 mL 的小杯子，往 1 L 的大杯子里倒水！</p>
+    </div>
+    <div class="flex justify-center gap-8 mb-4">
+      <div class="text-center">
+        <svg width="110" height="150" viewBox="0 0 110 150">
+          <path d="M10,0 L100,0 L95,145 Q95,150 90,150 L20,150 Q15,150 15,145 Z" fill="#f0f9ff" stroke="#3b82f6" stroke-width="3"/>
+          <rect id="vol-water" x="15" y="150" width="80" height="0" fill="#60a5fa" opacity="0.8"/>
+          <text id="vol-label" x="55" y="80" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e40af">0/1000</text>
+        </svg>
+        <p class="font-bold text-blue-600 mt-1">大杯子 1 L</p>
+      </div>
+      <div class="text-center self-end">
+        <svg width="60" height="80" viewBox="0 0 60 80">
+          <path d="M5,0 L55,0 L52,75 Q52,78 48,78 L12,78 Q8,78 8,75 Z" fill="#eff6ff" stroke="#60a5fa" stroke-width="2"/>
+          <path d="M8,75 L52,75 L52,40 Q52,37 48,37 L12,37 Q8,37 8,40 Z" fill="#3b82f6" opacity="0.6"/>
+          <text x="30" y="30" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e40af">100</text>
+          <text x="30" y="42" text-anchor="middle" font-size="9" fill="#1e40af">mL</text>
+        </svg>
+        <button onclick="pourWater()" class="btn-game btn-blue mt-2" style="padding:10px 18px;font-size:14px;">倒一杯 +100mL</button>
+      </div>
+    </div>
+    <div id="vol-result" class="text-center text-lg font-bold text-blue-700 min-h-[40px]"></div>
+  </div>
+</div>
+
+<!-- 换算达人 -->
+<div id="mode-quiz" class="mode-panel hidden">
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold text-gray-800">⚡ 换算达人</h2>
+      <div class="score-badge"><span>⭐</span><span id="quiz-score">0</span> 分</div>
+    </div>
+    
+    <!-- 开始测试界面 -->
+    <div id="quiz-start-screen" class="text-center py-6">
+      <p class="text-lg text-gray-600 mb-2">🎯 从 50 道题中随机抽取 10 道</p>
+      <p class="text-gray-500 mb-6">答对越多，得分越高！</p>
+      <div class="flex justify-center gap-4 mb-6">
+        <div class="text-center p-3 bg-blue-50 rounded-xl" style="min-width:80px;">
+          <div class="text-2xl font-bold text-blue-600">50</div>
+          <div class="text-xs text-gray-500">总题数</div>
+        </div>
+        <div class="text-center p-3 bg-green-50 rounded-xl" style="min-width:80px;">
+          <div class="text-2xl font-bold text-green-600">10</div>
+          <div class="text-xs text-gray-500">每次测试</div>
+        </div>
+      </div>
+      <button onclick="startTest()" class="btn-game btn-purple">开始测试 🚀</button>
+    </div>
+    
+    <!-- 答题界面 -->
+    <div id="quiz-play-screen" class="hidden">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-sm text-gray-500">第 <span id="quiz-current" class="font-bold text-blue-600 text-lg">1</span> / 10 题</div>
+        <div class="text-sm text-gray-500">本次得分: <span id="test-score" class="font-bold text-green-600 text-lg">0</span></div>
+      </div>
+      <div class="progress-bar mb-4"><div id="quiz-progress" class="progress-fill bg-blue-500" style="width:10%"></div></div>
+      <div class="text-center py-4">
+        <p class="text-3xl font-bold text-gray-800 mb-6" id="quiz-q">3 m = ? cm</p>
+        <div id="quiz-options" class="grid grid-cols-2 gap-3"></div>
+      </div>
+      <div id="quiz-feedback" class="hidden text-center p-4 rounded-xl text-lg font-bold mb-4"></div>
+      <button onclick="nextQuiz()" id="quiz-next" class="btn-game btn-purple hidden w-full">下一题 ➡️</button>
+    </div>
+    
+    <!-- 总结界面 -->
+    <div id="quiz-summary" class="hidden text-center py-6">
+      <div class="text-5xl mb-4">🏆</div>
+      <p class="text-2xl font-bold text-gray-800 mb-2">测试完成！</p>
+      <p class="text-lg text-gray-600 mb-4">答对 <span id="summary-correct" class="text-green-600 font-bold text-2xl">0</span> / 10 题</p>
+      <p class="text-lg text-gray-600 mb-6">本次得分: <span id="summary-score" class="text-blue-600 font-bold text-2xl">0</span></p>
+      <div id="summary-stars" class="flex justify-center gap-2 mb-6"></div>
+      <button onclick="startTest()" class="btn-game btn-purple">再来一次 🔄</button>
+    </div>
+  </div>
+</div>
+
+<!-- 冒险模式 -->
+<div id="mode-adventure" class="mode-panel hidden">
+  <div class="card">
+    <div id="adventure-ui">
+      <!-- 剧情画面 -->
+      <div id="adv-story" class="hidden text-center py-6">
+        <div class="text-5xl mb-3" id="adv-story-icon">🧚</div>
+        <p class="text-xl font-bold text-gray-800 mb-3" id="adv-story-title">剧情标题</p>
+        <p class="text-gray-600 mb-6 px-2" id="adv-story-text" style="white-space:pre-line;">剧情内容</p>
+        <button onclick="storyNext()" class="btn-game btn-purple" id="adv-story-btn">继续 ➡️</button>
+      </div>
+      
+      <!-- 标题画面 -->
+      <div id="adv-title" class="text-center py-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">🎮 度量单位大冒险</h2>
+        <p class="text-gray-600 mb-2">小勇士要穿越三个关卡，拯救被恶龙抓走的数学精灵！</p>
+        <p class="text-sm text-gray-500 mb-4">路上有很多度量单位谜题和怪物等着你 🔑⚔️</p>
+        <div class="flex justify-center gap-3 mb-4">
+          <div class="text-center p-2 bg-green-50 rounded-xl" style="min-width:70px;"><div class="text-2xl">🌲</div><div class="text-xs text-gray-600">长度森林</div></div>
+          <div class="text-center p-2 bg-purple-50 rounded-xl" style="min-width:70px;"><div class="text-2xl">🏰</div><div class="text-xs text-gray-600">面积城堡</div></div>
+          <div class="text-center p-2 bg-blue-50 rounded-xl" style="min-width:70px;"><div class="text-2xl">🌊</div><div class="text-xs text-gray-600">容量河流</div></div>
+        </div>
+        <div class="flex justify-center gap-3 mb-4 text-sm text-gray-600">
+          <span>⬅️➡️ 移动</span><span>⬆️ 跳跃</span><span>A 攻击/答题</span>
+        </div>
+        <button onclick="startAdventure()" class="btn-game btn-purple">开始冒险 🚀</button>
+      </div>
+      
+      <!-- 游戏画面 -->
+      <div id="adv-game" class="hidden">
+        <div style="position:relative;">
+          <canvas id="gameCanvas" width="360" height="240" style="width:100%;border-radius:16px;background:#87CEEB;display:block;"></canvas>
+          <div id="adv-boss-bar" class="hidden" style="position:absolute;top:8px;left:12px;right:12px;">
+            <div class="flex items-center gap-2 bg-white/80 rounded-lg px-2 py-1">
+              <span class="text-xs font-bold text-red-700" id="adv-boss-name">BOSS</span>
+              <div class="flex-1 progress-bar"><div id="adv-boss-hp" class="progress-fill bg-red-500" style="width:100%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-between items-center mt-2 px-1">
+          <div class="text-sm font-bold text-red-600">❤️ <span id="adv-lives">5</span></div>
+          <div class="text-sm font-bold text-amber-600">⭐ <span id="adv-score">0</span></div>
+          <div class="text-sm font-bold text-blue-600">🏁 <span id="adv-level-name">长度森林</span></div>
+        </div>
+        <div class="flex justify-between mt-3 select-none">
+          <div class="flex gap-2">
+            <button id="btn-left" class="btn-game btn-blue" style="padding:14px 20px;font-size:20px;">⬅️</button>
+            <button id="btn-right" class="btn-game btn-blue" style="padding:14px 20px;font-size:20px;">➡️</button>
+          </div>
+          <button id="btn-jump" class="btn-game btn-green" style="padding:14px 28px;font-size:16px;">⬆️ 跳</button>
+        </div>
+      </div>
+      
+      <!-- 门谜题弹窗 -->
+      <div id="adv-puzzle" class="hidden text-center py-4">
+        <p class="text-lg font-bold text-amber-700 mb-2">🔒 谜题门挡住了去路！</p>
+        <p class="text-sm text-gray-500 mb-3">只有答对才能通过这扇门</p>
+        <p class="text-xl font-bold text-blue-800 mb-1" id="adv-q-text" style="white-space:pre-line;">题目</p>
+        <div id="adv-options" class="grid grid-cols-2 gap-3 mb-4 mt-4"></div>
+        <div id="adv-feedback" class="hidden text-center p-3 rounded-xl text-lg font-bold mb-3"></div>
+        <button onclick="closePuzzle()" id="adv-continue" class="btn-game btn-purple hidden">继续 ➡️</button>
+      </div>
+      
+      <!-- 战斗弹窗 -->
+      <div id="adv-battle" class="hidden text-center py-4">
+        <p class="text-lg font-bold mb-1" id="adv-battle-title">⚔️ 遭遇敌人！</p>
+        <div class="text-4xl mb-2" id="adv-battle-icon">👹</div>
+        <p class="text-lg font-bold text-gray-800 mb-1" id="adv-battle-enemy">怪物名称</p>
+        <p class="text-sm text-gray-500 mb-3" id="adv-battle-hint">它向你出了一道数学题！</p>
+        <p class="text-xl font-bold text-blue-800 mb-1" id="adv-battle-q" style="white-space:pre-line;">题目</p>
+        <div id="adv-battle-options" class="grid grid-cols-2 gap-3 mb-4 mt-4"></div>
+        <div id="adv-battle-feedback" class="hidden text-center p-3 rounded-xl text-lg font-bold mb-3"></div>
+        <button onclick="closeBattle()" id="adv-battle-continue" class="btn-game btn-purple hidden">继续 ➡️</button>
+      </div>
+      
+      <!-- 结果画面 -->
+      <div id="adv-result" class="hidden text-center py-6">
+        <div class="text-5xl mb-4" id="adv-result-icon">🏆</div>
+        <p class="text-2xl font-bold text-gray-800 mb-2" id="adv-result-title">恭喜通关！</p>
+        <p class="text-lg text-gray-600 mb-6" id="adv-result-text" style="white-space:pre-line;">你成功拯救了数学精灵！</p>
+        <button onclick="startAdventure()" class="btn-game btn-purple">再玩一次 🔄</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let totalScore = 0, totalStars = 0;
+let lenScore = 0, areaScore = 0, volScore = 0, quizScore = 0;
+let currentTest=[], testProgress=0, testCorrect=0, testScore=0;
+let currentQuiz=null;
+let volAmount = 0;
+let areaStep = 0;
+
+function $(id){return document.getElementById(id);}
+function switchMode(mode){
+  document.querySelectorAll('.mode-panel').forEach(p=>p.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  $('mode-'+mode).classList.remove('hidden');
+  event.target.classList.add('active');
+}
+
+function confetti(){
+  for(let i=0;i<30;i++){
+    let c=document.createElement('div');
+    c.className='confetti';
+    c.style.left=Math.random()*100+'vw';
+    c.style.background=['#f472b6','#fb923c','#fbbf24','#4ade80','#60a5fa','#c084fc'][Math.floor(Math.random()*6)];
+    c.style.animationDelay=Math.random()*0.5+'s';
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),3000);
+  }
+}
+function addScore(n){
+  totalScore+=n;
+  $('total-score').textContent=totalScore;
+  totalStars=Math.floor(totalScore/50);
+  $('total-stars').textContent=totalStars;
+}
+
+// ========== 长度挑战 ==========
+const lenQuestions=[
+  {q:'1 米 = ? 厘米',a:'100',opts:['10','100','1000','10000'],visual:'<div class="unit-block unit-m" style="width:80px;height:48px;">1 m</div>'},
+  {q:'1 千米 = ? 米',a:'1000',opts:['100','1000','10000','100000'],visual:'<div class="unit-block unit-km" style="width:100px;height:60px;">1 km</div>'},
+  {q:'1 分米 = ? 厘米',a:'10',opts:['1','10','100','1000'],visual:'<div class="unit-block unit-dm" style="width:64px;height:40px;">1 dm</div>'},
+  {q:'1 厘米 = ? 毫米',a:'10',opts:['1','10','100','1000'],visual:'<div class="unit-block unit-cm" style="width:48px;height:32px;">1 cm</div>'},
+  {q:'2 米 = ? 分米',a:'20',opts:['2','10','20','200'],visual:'<div class="unit-block unit-m" style="width:80px;height:48px;">2 m</div>'},
+  {q:'5 千米 = ? 米',a:'5000',opts:['500','5000','50000','50'],visual:'<div class="unit-block unit-km" style="width:100px;height:60px;">5 km</div>'},
+  {q:'1 米 = ? 毫米',a:'1000',opts:['100','1000','10000','10'],visual:'<div class="unit-block unit-m" style="width:80px;height:48px;">1 m</div>'},
+];
+let lenIdx=-1;
+function startLen(){
+  lenIdx=Math.floor(Math.random()*lenQuestions.length);
+  let q=lenQuestions[lenIdx];
+  $('len-text').textContent=q.q;
+  $('len-visual').innerHTML=q.visual;
+  $('len-start').classList.add('hidden');
+  $('len-feedback').classList.add('hidden');
+  let h='';
+  q.opts.forEach(opt=>{
+    h+=`<button onclick="checkLen('${opt}')" class="option-btn">${opt}</button>`;
+  });
+  $('len-options').innerHTML=h;
+  $('len-options').classList.remove('hidden');
+}
+function checkLen(ans){
+  let q=lenQuestions[lenIdx];
+  let correct=ans===q.a;
+  let btns=$('len-options').querySelectorAll('.option-btn');
+  btns.forEach((b,i)=>{
+    if(b.textContent===q.a)b.classList.add('correct');
+    else if(b.textContent===ans&&!correct)b.classList.add('wrong');
+  });
+  if(correct){
+    lenScore+=10;addScore(10);
+    $('len-score').textContent=lenScore;
+    $('len-feedback').textContent='🎉 答对了！+'+10+'分';
+    $('len-feedback').className='mt-4 p-4 rounded-xl text-lg font-bold text-center bg-green-100 text-green-700';
+    confetti();
+  }else{
+    $('len-feedback').textContent='❌ 不对哦，正确答案是 '+q.a;
+    $('len-feedback').className='mt-4 p-4 rounded-xl text-lg font-bold text-center bg-red-100 text-red-700';
+  }
+  $('len-feedback').classList.remove('hidden');
+  $('len-start').textContent='再来一题';
+  $('len-start').classList.remove('hidden');
+}
+
+// ========== 面积拼图 ==========
+function resetArea(){
+  areaStep=0;
+  $('area-svg').innerHTML='<rect id="area-rect" x="10" y="10" width="200" height="200" fill="#dcfce7" stroke="#22c55e" stroke-width="3" rx="8"/><text id="area-label" x="110" y="115" text-anchor="middle" font-size="18" font-weight="bold" fill="#166534">1 平方米</text>';
+  $('btn-dm').classList.remove('hidden');
+  $('btn-cm').classList.add('hidden');
+  $('area-result').textContent='';
+}
+function cutArea(type){
+  let svg=$('area-svg');
+  if(type==='dm'){
+    areaStep=1;
+    let lines='';
+    for(let i=1;i<10;i++){
+      lines+=`<line x1="${10+i*20}" y1="10" x2="${10+i*20}" y2="210" stroke="rgba(34,197,94,0.5)" stroke-width="1.5"/>`;
+      lines+=`<line x1="10" y1="${10+i*20}" x2="210" y2="${10+i*20}" stroke="rgba(34,197,94,0.5)" stroke-width="1.5"/>`;
+    }
+    svg.innerHTML='<rect x="10" y="10" width="200" height="200" fill="#dcfce7" stroke="#22c55e" stroke-width="3" rx="8"/>'+lines+'<text x="110" y="115" text-anchor="middle" font-size="16" font-weight="bold" fill="#166534">100 个平方分米</text>';
+    $('btn-dm').classList.add('hidden');
+    $('btn-cm').classList.remove('hidden');
+    $('area-result').textContent='1 平方米 = 10 × 10 = 100 平方分米';
+    areaScore+=10;addScore(10);
+    $('area-score').textContent=areaScore;
+    confetti();
+  }else if(type==='cm'){
+    areaStep=2;
+    let lines='';
+    for(let i=1;i<100;i++){
+      lines+=`<line x1="${10+i*2}" y1="10" x2="${10+i*2}" y2="210" stroke="rgba(34,197,94,0.2)" stroke-width="0.5"/>`;
+      lines+=`<line x1="10" y1="${10+i*2}" x2="210" y2="${10+i*2}" stroke="rgba(34,197,94,0.2)" stroke-width="0.5"/>`;
+    }
+    svg.innerHTML='<rect x="10" y="10" width="200" height="200" fill="#dcfce7" stroke="#22c55e" stroke-width="3" rx="8"/>'+lines+'<text x="110" y="115" text-anchor="middle" font-size="14" font-weight="bold" fill="#166534">10000 个平方厘米</text>';
+    $('btn-cm').classList.add('hidden');
+    $('area-result').textContent='1 平方米 = 100 × 100 = 10000 平方厘米！';
+    areaScore+=20;addScore(20);
+    $('area-score').textContent=areaScore;
+    confetti();
+  }
+}
+
+// ========== 容量实验 ==========
+function pourWater(){
+  if(volAmount>=1000){
+    $('vol-result').textContent='🎉 已经倒满了！1 L = 1000 mL';
+    return;
+  }
+  volAmount+=100;
+  let pct=(volAmount/1000)*100;
+  let h=(pct/100)*140;
+  $('vol-water').setAttribute('y',150-h);
+  $('vol-water').setAttribute('height',h);
+  $('vol-label').textContent=volAmount+'/1000';
+  $('vol-label').setAttribute('y',150-h-10);
+  if(volAmount>=1000){
+    $('vol-result').textContent='🎉 太棒了！倒满 10 杯 = 1000 mL = 1 L';
+    $('vol-result').className='text-center text-lg font-bold text-green-600';
+    volScore+=20;addScore(20);
+    $('vol-score').textContent=volScore;
+    confetti();
+  }else{
+    $('vol-result').textContent='已经倒了 '+volAmount+' mL，再来 '+((1000-volAmount)/100)+' 杯！';
+    $('vol-result').className='text-center text-lg font-bold text-blue-600';
+  }
+}
+
+// ========== 换算达人 ==========
+function shuffleArray(arr){
+  let a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+const quizBank=[
+  // === 长度单位 (10道) ===
+  {q:'1 m = ? cm',a:'100',opts:['10','100','1000','10000']},
+  {q:'1 km = ? m',a:'1000',opts:['100','1000','10000','100000']},
+  {q:'1 dm = ? cm',a:'10',opts:['1','10','100','1000']},
+  {q:'1 cm = ? mm',a:'10',opts:['1','10','100','1000']},
+  {q:'2 m = ? dm',a:'20',opts:['2','10','20','200']},
+  {q:'0.5 m = ? cm',a:'50',opts:['5','50','500','5000']},
+  {q:'2.5 km = ? m',a:'2500',opts:['250','2500','25000','250000']},
+  {q:'150 cm = ? m',a:'1.5',opts:['0.15','1.5','15','150']},
+  {q:'80 mm = ? cm',a:'8',opts:['0.8','8','80','800']},
+  {q:'3.6 m = ? dm',a:'36',opts:['3.6','36','360','3600']},
+  // === 面积单位 (30道) ===
+  {q:'1 m² = ? dm²',a:'100',opts:['10','100','1000','10000']},
+  {q:'1 dm² = ? cm²',a:'100',opts:['10','100','1000','10000']},
+  {q:'1 m² = ? cm²',a:'10000',opts:['100','1000','10000','100000']},
+  {q:'2 m² = ? dm²',a:'200',opts:['20','200','2000','20000']},
+  {q:'1 km² = ? m²',a:'1000000',opts:['10000','100000','1000000','10000000']},
+  {q:'6.05 km² = ? m²',a:'6050000',opts:['605000','6050000','60500000','6500000']},
+  {q:'0.08 km² = ? m²',a:'80000',opts:['8000','80000','800000','8000000']},
+  {q:'0.003 km² = ? m²',a:'3000',opts:['300','3000','30000','300000']},
+  {q:'2.5 km² = ? m²',a:'2500000',opts:['250000','2500000','25000000','2550000']},
+  {q:'1200000 m² = ? km²',a:'1.2',opts:['0.12','1.2','12','120']},
+  {q:'45000000 m² = ? km²',a:'45',opts:['4.5','45','450','4500']},
+  {q:'500000 m² = ? km²',a:'0.5',opts:['0.05','0.5','5','50']},
+  {q:'30000 m² = ? km²',a:'0.03',opts:['0.003','0.03','0.3','3']},
+  {q:'0.25 km² = ? m²',a:'250000',opts:['25000','250000','2500000','255000']},
+  {q:'0.5 m² = ? dm²',a:'50',opts:['5','50','500','5000']},
+  {q:'3.2 m² = ? dm²',a:'320',opts:['32','320','3200','32000']},
+  {q:'12.5 m² = ? dm²',a:'1250',opts:['125','1250','12500','12050']},
+  {q:'80 dm² = ? m²',a:'0.8',opts:['0.08','0.8','8','80']},
+  {q:'250 dm² = ? m²',a:'2.5',opts:['0.25','2.5','25','250']},
+  {q:'500 dm² = ? m²',a:'5',opts:['0.5','5','50','500']},
+  {q:'3200 dm² = ? m²',a:'32',opts:['3.2','32','320','3200']},
+  {q:'0.06 m² = ? dm²',a:'6',opts:['0.6','6','60','600']},
+  {q:'450 dm² = ? m²',a:'4.5',opts:['0.45','4.5','45','450']},
+  {q:'0.25 m² = ? cm²',a:'2500',opts:['250','2500','25000','250000']},
+  {q:'1.5 m² = ? cm²',a:'15000',opts:['1500','15000','150000','150']},
+  {q:'45.6 m² = ? cm²',a:'456000',opts:['45600','456000','4560000','450600']},
+  {q:'20000 cm² = ? m²',a:'2',opts:['0.2','2','20','200']},
+  {q:'800 cm² = ? m²',a:'0.08',opts:['0.008','0.08','0.8','8']},
+  {q:'60000 cm² = ? m²',a:'6',opts:['0.6','6','60','600']},
+  {q:'0.75 dm² = ? cm²',a:'75',opts:['7.5','75','750','7500']},
+  {q:'8.5 dm² = ? cm²',a:'850',opts:['85','850','8500','8005']},
+  // === 容量单位 (10道) ===
+  {q:'1 L = ? mL',a:'1000',opts:['100','1000','10000','10']},
+  {q:'3 L = ? mL',a:'3000',opts:['300','3000','30000','30']},
+  {q:'5000 mL = ? L',a:'5',opts:['50','5','500','0.5']},
+  {q:'0.5 L = ? mL',a:'500',opts:['50','500','5000','5']},
+  {q:'2.5 L = ? mL',a:'2500',opts:['250','2500','25000','25']},
+  {q:'750 mL = ? L',a:'0.75',opts:['0.075','0.75','7.5','75']},
+  {q:'1200 mL = ? L',a:'1.2',opts:['0.12','1.2','12','120']},
+  {q:'0.25 L = ? mL',a:'250',opts:['25','250','2500','2.5']},
+  {q:'80 mL = ? L',a:'0.08',opts:['0.008','0.08','0.8','8']},
+  {q:'6 L = ? mL',a:'6000',opts:['600','6000','60000','60']},
+];
+
+function startTest(){
+  let pool=shuffleArray(quizBank);
+  currentTest=pool.slice(0,10);
+  testProgress=0;
+  testCorrect=0;
+  testScore=0;
+  $('quiz-start-screen').classList.add('hidden');
+  $('quiz-summary').classList.add('hidden');
+  $('quiz-play-screen').classList.remove('hidden');
+  $('test-score').textContent='0';
+  nextQuiz();
+}
+
+function nextQuiz(){
+  if(testProgress>=currentTest.length){
+    showSummary();
+    return;
+  }
+  currentQuiz=currentTest[testProgress];
+  currentQuiz.shuffledOpts=shuffleArray(currentQuiz.opts);
+  $('quiz-current').textContent=testProgress+1;
+  $('quiz-progress').style.width=((testProgress+1)/10*100)+'%';
+  $('quiz-q').textContent=currentQuiz.q;
+  $('quiz-next').classList.add('hidden');
+  $('quiz-feedback').classList.add('hidden');
+  let h='';
+  currentQuiz.shuffledOpts.forEach(opt=>{
+    h+=`<button onclick="checkQuiz('${opt}',this)" class="option-btn">${opt}</button>`;
+  });
+  $('quiz-options').innerHTML=h;
+}
+
+function checkQuiz(ans,btn){
+  let allBtns=$('quiz-options').querySelectorAll('.option-btn');
+  // 禁用所有按钮防止重复点击
+  allBtns.forEach(b=>{b.disabled=true;b.style.pointerEvents='none';});
+  
+  let correct=ans===currentQuiz.a;
+  allBtns.forEach(b=>{
+    if(b.textContent===currentQuiz.a)b.classList.add('correct');
+  });
+  if(!correct)btn.classList.add('wrong');
+  
+  if(correct){
+    testCorrect++;
+    let pts=10;
+    testScore+=pts;
+    quizScore+=pts;
+    addScore(pts);
+    $('quiz-score').textContent=quizScore;
+    $('test-score').textContent=testScore;
+    $('quiz-feedback').textContent='🎉 答对了！+'+pts+'分';
+    $('quiz-feedback').className='text-center p-4 rounded-xl text-lg font-bold bg-green-100 text-green-700 mb-4';
+    confetti();
+  }else{
+    $('quiz-feedback').textContent='❌ 不对哦，正确答案是 '+currentQuiz.a;
+    $('quiz-feedback').className='text-center p-4 rounded-xl text-lg font-bold bg-red-100 text-red-700 mb-4';
+  }
+  $('quiz-feedback').classList.remove('hidden');
+  $('quiz-next').classList.remove('hidden');
+  testProgress++;
+}
+
+function showSummary(){
+  $('quiz-play-screen').classList.add('hidden');
+  $('quiz-summary').classList.remove('hidden');
+  $('summary-correct').textContent=testCorrect;
+  $('summary-score').textContent=testScore;
+  let starHtml='';
+  for(let i=0;i<5;i++){
+    starHtml+='<span class="star'+(i<Math.ceil(testCorrect/2)?' lit':'')+'">⭐</span>';
+  }
+  $('summary-stars').innerHTML=starHtml;
+}
+
+// ========== 冒险游戏 ==========
+let advState='title', advLevel=0, advLives=5, advScore=0, advAnimId=null;
+let advGateSolved=[false,false,false];
+let advPlayer={x:20,y:0,w:20,h:22,vx:0,vy:0,onGround:false,dir:1,blink:0,invincible:0};
+let advKeys={left:false,right:false,jump:false};
+let advEnemies=[];
+let currentEnemy=null;
+let storyQueue=[], storyIndex=0;
+let bossHP=0, bossMaxHP=3;
+
+const advLevels=[
+  {
+    name:'长度森林',theme:{bg:'#87CEEB',plat:'#22c55e',ground:'#16a34a'},
+    platforms:[{x:0,y:200,w:360,h:40},{x:80,y:160,w:60,h:12},{x:220,y:140,w:60,h:12}],
+    // 门是一堵高墙（碰撞体），视觉上画一个小门
+    gate:{x:130,y:0,w:30,h:200},gateVis:{x:130,y:165,w:30,h:35},
+    goal:{x:340,y:170,w:16,h:30},start:{x:20,y:170},puzzleType:'length',
+    enemies:[{x:200,y:168,w:20,h:20,range:[180,260],speed:0.9,dir:1,dead:false,icon:'🐺',type:'length',name:'狼怪'}],
+    boss:{x:300,y:150,w:36,h:50,icon:'🌳',type:'length',name:'树精守卫',hp:3,defeated:false}
+  },
+  {
+    name:'面积城堡',theme:{bg:'#e0e7ff',plat:'#8b5cf6',ground:'#7c3aed'},
+    platforms:[{x:0,y:200,w:360,h:40},{x:60,y:155,w:60,h:12},{x:170,y:130,w:70,h:12},{x:280,y:155,w:60,h:12}],
+    gate:{x:150,y:0,w:30,h:200},gateVis:{x:150,y:165,w:30,h:35},
+    goal:{x:340,y:170,w:16,h:30},start:{x:20,y:170},puzzleType:'area',
+    enemies:[{x:220,y:168,w:20,h:20,range:[200,280],speed:1,dir:1,dead:false,icon:'👻',type:'area',name:'幽灵'}],
+    boss:{x:300,y:150,w:36,h:50,icon:'🗿',type:'area',name:'石像鬼',hp:3,defeated:false}
+  },
+  {
+    name:'容量河流',theme:{bg:'#dbeafe',plat:'#3b82f6',ground:'#2563eb'},
+    platforms:[{x:0,y:200,w:360,h:40},{x:90,y:165,w:60,h:12},{x:200,y:140,w:60,h:12},{x:290,y:165,w:50,h:12}],
+    gate:{x:160,y:0,w:30,h:200},gateVis:{x:160,y:165,w:30,h:35},
+    goal:{x:340,y:170,w:16,h:30},start:{x:20,y:170},puzzleType:'volume',
+    enemies:[{x:240,y:168,w:20,h:20,range:[210,290],speed:1.1,dir:1,dead:false,icon:'🐙',type:'volume',name:'章鱼怪'}],
+    boss:{x:300,y:150,w:36,h:50,icon:'🌊',type:'volume',name:'水元素',hp:3,defeated:false}
+  }
+];
+
+const advPuzzles={
+  length:[
+    {q:'桥断了，需要多长的木板？\n3 m = ? cm',a:'300',opts:['30','300','3000','3']},
+    {q:'树洞太高了！\n2.5 m = ? dm',a:'25',opts:['250','25','2.5','2500']},
+    {q:'小河有多宽？\n150 cm = ? m',a:'1.5',opts:['15','1.5','0.15','150']},
+    {q:'小路有多远？\n5000 m = ? km',a:'5',opts:['50','5','0.5','500']},
+    {q:'悬崖有多深？\n80 cm = ? m',a:'0.8',opts:['8','0.8','0.08','80']},
+    {q:'大树有多高？\n3.6 m = ? cm',a:'360',opts:['36','360','3600','3.6']}
+  ],
+  area:[
+    {q:'门锁住了！\n1 m² = ? dm²',a:'100',opts:['10','100','1000','10000']},
+    {q:'窗户的玻璃有多大？\n0.5 m² = ? cm²',a:'5000',opts:['500','5000','50000','50']},
+    {q:'地毯需要多大？\n3.2 m² = ? dm²',a:'320',opts:['32','320','3200','3.2']},
+    {q:'壁画的面积是？\n2500 cm² = ? dm²',a:'25',opts:['2.5','25','250','2500']},
+    {q:'王座台多大？\n12.5 m² = ? dm²',a:'1250',opts:['125','1250','12500','1205']},
+    {q:'窗户面积？\n80 dm² = ? m²',a:'0.8',opts:['0.08','0.8','8','80']}
+  ],
+  volume:[
+    {q:'船要装多少水才能浮？\n1 L = ? mL',a:'1000',opts:['100','1000','10000','10']},
+    {q:'配制药水！\n2.5 L = ? mL',a:'2500',opts:['250','2500','25000','25']},
+    {q:'水壶有多少？\n500 mL = ? L',a:'0.5',opts:['5','0.5','50','0.05']},
+    {q:'河水流量？\n6 L = ? mL',a:'6000',opts:['600','6000','60000','60']},
+    {q:'小瓶子容量？\n0.25 L = ? mL',a:'250',opts:['25','250','2500','2.5']},
+    {q:'大桶水？\n750 mL = ? L',a:'0.75',opts:['0.075','0.75','7.5','75']}
+  ]
+};
+
+// 剧情系统
+function showStory(){
+  if(storyIndex>=storyQueue.length){
+    $('adv-story').classList.add('hidden');
+    $('adv-game').classList.remove('hidden');
+    advState='playing';
+    advGameLoop();
+    return;
+  }
+  let s=storyQueue[storyIndex];
+  $('adv-story-icon').textContent=s.icon;
+  $('adv-story-title').textContent=s.title;
+  $('adv-story-text').textContent=s.text;
+  $('adv-story').classList.remove('hidden');
+}
+function storyNext(){
+  storyIndex++;
+  showStory();
+}
+
+function startAdventure(){
+  advState='story';advLevel=0;advLives=5;advScore=0;
+  advGateSolved=[false,false,false];
+  storyIndex=0;
+  advLevels.forEach(lvl=>{
+    if(lvl.enemies)lvl.enemies.forEach(e=>{e.dead=false;e.x=e.range[0];e.dir=1;});
+    if(lvl.boss)lvl.boss.defeated=false;
+  });
+  resetAdvPlayer();
+  $('adv-title').classList.add('hidden');
+  $('adv-result').classList.add('hidden');
+  $('adv-puzzle').classList.add('hidden');
+  $('adv-battle').classList.add('hidden');
+  $('adv-boss-bar').classList.add('hidden');
+  $('adv-game').classList.remove('hidden');
+  $('adv-lives').textContent=advLives;
+  $('adv-score').textContent=advScore;
+  $('adv-level-name').textContent=advLevels[0].name;
+  if(advAnimId)cancelAnimationFrame(advAnimId);
+  storyQueue=[
+    {icon:'🧚',title:'数学精灵被绑架了！',text:'恶龙抓走了守护度量世界的数学精灵！\n世界陷入了混乱，尺子不准了，天平失衡了...\n只有你，勇敢的小勇士，能穿越三个关卡救出精灵！'},
+    {icon:'⚔️',title:'你的任务',text:'穿过长度森林、面积城堡和容量河流。\n解开谜题门，打败路上的怪物和BOSS。\n准备好开始冒险了吗？'}
+  ];
+  showStory();
+}
+
+function startLevel(){
+  let lvl=advLevels[advLevel];
+  resetAdvPlayer();
+  advEnemies=lvl.enemies.map(e=>({...e}));
+  $('adv-level-name').textContent=lvl.name;
+  $('adv-boss-bar').classList.add('hidden');
+  storyIndex=0;
+  let icons=['🌲','🏰','🌊'];
+  let desc=[
+    '森林里到处都是奇怪的树和断桥。\n一只狼怪在附近徘徊...\n小心前面的树精BOSS！',
+    '城堡里阴森森的，石像鬼在墙上盯着你看。\n只有解对面积题目才能打开城堡大门。',
+    '河流湍急，水元素在等着挑战你！\n答对容量题目，拯救数学精灵！'
+  ];
+  storyQueue=[{icon:icons[advLevel],title:'第'+(advLevel+1)+'关：'+lvl.name,text:desc[advLevel]}];
+  advState='story';
+  $('adv-game').classList.add('hidden');
+  showStory();
+}
+
+function resetAdvPlayer(){
+  let s=advLevels[advLevel].start;
+  advPlayer.x=s.x;advPlayer.y=s.y;
+  advPlayer.vx=0;advPlayer.vy=0;advPlayer.onGround=false;advPlayer.dir=1;advPlayer.blink=0;advPlayer.invincible=0;
+}
+
+function advGameLoop(){
+  if(advState!=='playing')return;
+  advUpdate();advDraw();
+  advAnimId=requestAnimationFrame(advGameLoop);
+}
+
+function advRectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+
+function advUpdate(){
+  if(advKeys.left){advPlayer.vx=-3.2;advPlayer.dir=-1;}
+  else if(advKeys.right){advPlayer.vx=3.2;advPlayer.dir=1;}
+  else advPlayer.vx=0;
+  if(advKeys.jump&&advPlayer.onGround){advPlayer.vy=-11;advPlayer.onGround=false;}
+
+  advPlayer.vy+=0.48;
+  advPlayer.x+=advPlayer.vx;
+  advPlayer.y+=advPlayer.vy;
+
+  let lvl=advLevels[advLevel];
+  advPlayer.onGround=false;
+
+  // 平台碰撞
+  for(let p of lvl.platforms){
+    if(advRectHit(advPlayer,p)){
+      if(advPlayer.vy>0&&advPlayer.y+advPlayer.h-advPlayer.vy<=p.y+4){
+        advPlayer.y=p.y-advPlayer.h;advPlayer.vy=0;advPlayer.onGround=true;
+      }else if(advPlayer.vy<0&&advPlayer.y-advPlayer.vy>=p.y+p.h-4){
+        advPlayer.y=p.y+p.h;advPlayer.vy=0;
+      }
+    }
+  }
+
+  // 门碰撞（未解开时是一堵高墙，绝对无法绕过）
+  if(!advGateSolved[advLevel]){
+    let g=lvl.gate;
+    if(advRectHit(advPlayer,g)){
+      if(advPlayer.vx>0&&advPlayer.x+advPlayer.w-advPlayer.vx<=g.x+4){
+        advPlayer.x=g.x-advPlayer.w-2;advPlayer.vx=0;
+      }else if(advPlayer.vx<0&&advPlayer.x-advPlayer.vx>=g.x+g.w-4){
+        advPlayer.x=g.x+g.w+2;advPlayer.vx=0;
+      }else if(advPlayer.y+advPlayer.h>g.y&&advPlayer.y<g.y+g.h){
+        if(advPlayer.vy>0&&advPlayer.y+advPlayer.h-advPlayer.vy<=g.y+4){
+          advPlayer.y=g.y-advPlayer.h;advPlayer.vy=0;advPlayer.onGround=true;
+        }
+      }
+    }
+    // 谜题触发（放宽条件，贴边也能触发）
+    if(advPlayer.x+advPlayer.w>=g.x-2&&advPlayer.x<=g.x+g.w+2){
+      if(Math.abs(advPlayer.vx)<0.5){advState='puzzle';advShowPuzzle();return;}
+    }
+  }
+
+  if(advPlayer.x<0)advPlayer.x=0;
+  if(advPlayer.x>360-advPlayer.w)advPlayer.x=360-advPlayer.w;
+
+  // 无敌时间
+  if(advPlayer.invincible>0)advPlayer.invincible--;
+
+  // 掉下去
+  if(advPlayer.y>260){advLives--;$('adv-lives').textContent=advLives;
+    if(advLives<=0){advGameOver();return;}resetAdvPlayer();
+  }
+
+  // 敌人巡逻和碰撞
+  for(let e of advEnemies){
+    if(e.dead)continue;
+    e.x+=e.speed*e.dir;
+    if(e.x<e.range[0]||e.x>e.range[1])e.dir*=-1;
+    if(advPlayer.invincible<=0&&advRectHit(advPlayer,e)){
+      advState='battle';currentEnemy=e;
+      advShowBattle(false);return;
+    }
+  }
+
+  // BOSS碰撞
+  let b=lvl.boss;
+  if(!b.defeated&&advPlayer.invincible<=0&&advRectHit(advPlayer,b)){
+    advState='boss';currentEnemy=b;
+    if(bossHP<=0)bossHP=b.hp; // 只在首次进入BOSS战时初始化血量
+    bossMaxHP=b.hp;
+    $('adv-boss-bar').classList.remove('hidden');
+    $('adv-boss-name').textContent=b.name;
+    updateBossBar();
+    advShowBattle(true);return;
+  }
+
+  // 终点（必须打败BOSS）
+  if(advRectHit(advPlayer,lvl.goal)){
+    if(lvl.boss&&!lvl.boss.defeated)return;
+    advLevelComplete();return;
+  }
+}
+
+function updateBossBar(){
+  $('adv-boss-hp').style.width=(bossHP/bossMaxHP*100)+'%';
+}
+
+function advDraw(){
+  let c=$('gameCanvas'),ctx=c.getContext('2d'),lvl=advLevels[advLevel];
+  let now=Date.now();
+  ctx.fillStyle=lvl.theme.bg;ctx.fillRect(0,0,360,240);
+
+  // 太阳
+  ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(320,40,18,0,Math.PI*2);ctx.fill();
+
+  // 云
+  ctx.fillStyle='rgba(255,255,255,0.7)';
+  let t=now/1000;
+  ctx.fillRect(30+Math.sin(t)*15,25,45,18);
+  ctx.fillRect(160+Math.cos(t*0.8)*12,45,55,22);
+
+  // 平台
+  for(let p of lvl.platforms){
+    ctx.fillStyle=lvl.theme.plat;
+    ctx.fillRect(p.x,p.y,p.w,p.h);
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    ctx.fillRect(p.x,p.y,p.w,3);
+    ctx.fillStyle=lvl.theme.plat;
+  }
+  // 地面草
+  ctx.fillStyle='#65a30d';
+  for(let i=0;i<360;i+=12){ctx.fillRect(i,200,3,5);ctx.fillRect(i+6,200,2,3);}
+
+  // 门视觉
+  let gv=lvl.gateVis;
+  if(!advGateSolved[advLevel]){
+    ctx.fillStyle='#78350f';
+    ctx.fillRect(gv.x,gv.y,gv.w,gv.h);
+    ctx.fillStyle='#fbbf24';
+    ctx.fillRect(gv.x+2,gv.y+2,gv.w-4,gv.h-4);
+    ctx.fillStyle='#b45309';ctx.font='bold 18px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🔒',gv.x+gv.w/2,gv.y+gv.h/2+7);
+    ctx.fillStyle='#ef4444';ctx.font='12px sans-serif';
+    ctx.fillText('↑',gv.x+gv.w/2,gv.y-4+Math.sin(now/300)*3);
+  }else{
+    ctx.fillStyle='rgba(251,191,36,0.25)';
+    ctx.fillRect(gv.x,gv.y,gv.w,gv.h);
+    for(let i=0;i<6;i++){
+      ctx.fillStyle=['#fde047','#fbbf24','#fff'][i%3];
+      ctx.fillRect(gv.x+Math.random()*gv.w,gv.y+Math.random()*gv.h,3,3);
+    }
+  }
+
+  // 终点旗帜
+  ctx.fillStyle='#22c55e';ctx.fillRect(lvl.goal.x,lvl.goal.y,3,lvl.goal.h);
+  ctx.fillStyle='#ef4444';ctx.beginPath();
+  let fw=20+Math.sin(now/200)*3;
+  ctx.moveTo(lvl.goal.x+3,lvl.goal.y);ctx.lineTo(lvl.goal.x+fw,lvl.goal.y+8);ctx.lineTo(lvl.goal.x+3,lvl.goal.y+16);ctx.fill();
+
+  // 敌人
+  for(let e of advEnemies){
+    if(e.dead)continue;
+    ctx.font='22px sans-serif';ctx.textAlign='center';
+    ctx.fillText(e.icon,e.x+e.w/2,e.y+e.h);
+    // 方向指示
+    ctx.fillStyle='rgba(0,0,0,0.15)';
+    ctx.fillRect(e.x,e.y-5,e.w,3);
+  }
+
+  // BOSS
+  let b=lvl.boss;
+  if(!b.defeated){
+    let bossBob=Math.sin(now/400)*4;
+    ctx.font='40px sans-serif';ctx.textAlign='center';
+    ctx.fillText(b.icon,b.x+b.w/2,b.y+b.h+bossBob);
+    ctx.fillStyle='rgba(0,0,0,0.15)';
+    ctx.beginPath();ctx.ellipse(b.x+b.w/2,b.y+b.h+2,b.w/2,4,0,0,Math.PI*2);ctx.fill();
+  }
+
+  // 玩家
+  if(advPlayer.invincible>0&&Math.floor(now/100)%2===0){
+    // 无敌闪烁
+  }else{
+    let px=advPlayer.x,py=advPlayer.y,pw=advPlayer.w,ph=advPlayer.h;
+    let isRun=Math.abs(advPlayer.vx)>0.1;
+    let isJump=!advPlayer.onGround;
+    let bob=isRun?Math.abs(Math.sin(now/90))*2:0;
+
+    ctx.save();
+    ctx.translate(px+pw/2,py+ph);
+    if(isJump)ctx.rotate(advPlayer.dir*0.15);
+    else ctx.rotate(advPlayer.dir*(isRun?Math.sin(now/100)*3:0)*0.02);
+    ctx.translate(-(px+pw/2),-(py+ph));
+
+    ctx.fillStyle='#f97316';
+    ctx.fillRect(px,py+bob,pw,ph);
+    ctx.fillStyle='#ea580c';
+    ctx.fillRect(advPlayer.dir>0?px-3:px+pw,py+6+bob,3,10);
+    ctx.fillStyle='#ef4444';
+    ctx.fillRect(px-3,py-5+bob+(isJump?-2:0),pw+6,5);
+    ctx.fillRect(px+2,py-9+bob+(isJump?-2:0),pw-4,4);
+    ctx.fillStyle='#fdba74';
+    ctx.fillRect(px+2,py+2+bob,pw-4,8);
+    if(Math.random()<0.01)advPlayer.blink=8;
+    if(advPlayer.blink>0)advPlayer.blink--;
+    let eyeOpen=advPlayer.blink<=0;
+    let ex1=advPlayer.dir>0?px+11:px+3;
+    let ex2=advPlayer.dir>0?px+4:px+10;
+    if(eyeOpen){
+      ctx.fillStyle='#fff';
+      ctx.fillRect(ex1,py+3+bob,4,5);ctx.fillRect(ex2,py+3+bob,4,5);
+      ctx.fillStyle='#1f2937';
+      ctx.fillRect(ex1+1,py+4+bob,2,3);ctx.fillRect(ex2+1,py+4+bob,2,3);
+      ctx.fillStyle='#fff';ctx.fillRect(ex1+2,py+4+bob,1,1);ctx.fillRect(ex2+2,py+4+bob,1,1);
+    }else{
+      ctx.fillStyle='#f97316';
+      ctx.fillRect(ex1,py+5+bob,4,1);ctx.fillRect(ex2,py+5+bob,4,1);
+    }
+    ctx.fillStyle='#be123c';
+    ctx.fillRect(px+7,py+(isJump?10:11)+bob,6,isJump?2:1);
+    ctx.fillStyle='#f97316';
+    let armOff=isRun?Math.sin(now/90)*6:Math.sin(now/300)*3;
+    if(isJump)armOff=advPlayer.dir*4;
+    ctx.fillRect(px+(advPlayer.dir>0?pw:0),py+7+bob+armOff,4,8);
+    ctx.fillStyle='#c2410c';
+    if(isJump){
+      ctx.fillRect(px+4,py+ph+bob,4,5);
+      ctx.fillRect(px+11,py+ph+bob,4,5);
+    }else if(isRun){
+      let l1=Math.sin(now/90)*7;
+      let l2=Math.sin(now/90+Math.PI)*7;
+      ctx.fillRect(px+3,py+ph+bob,4,5+l1);
+      ctx.fillRect(px+12,py+ph+bob,4,5+l2);
+    }else{
+      let s=Math.sin(now/500)*2;
+      ctx.fillRect(px+4,py+ph+bob+s,4,5);
+      ctx.fillRect(px+11,py+ph+bob-s,4,5);
+    }
+    ctx.restore();
+  }
+}
+
+function advShowPuzzle(){
+  let puzzles=advPuzzles[advLevels[advLevel].puzzleType];
+  let p=puzzles[Math.floor(Math.random()*puzzles.length)];
+  currentQuiz={...p};currentQuiz.shuffledOpts=shuffleArray(p.opts);
+  $('adv-game').classList.add('hidden');
+  $('adv-puzzle').classList.remove('hidden');
+  $('adv-q-text').textContent=currentQuiz.q;
+  $('adv-feedback').classList.add('hidden');
+  $('adv-continue').classList.add('hidden');
+  let h='';
+  currentQuiz.shuffledOpts.forEach(opt=>{
+    h+=`<button onclick="advCheckPuzzle('${opt}',this)" class="option-btn">${opt}</button>`;
+  });
+  $('adv-options').innerHTML=h;
+}
+
+function advCheckPuzzle(ans,btn){
+  let allBtns=$('adv-options').querySelectorAll('.option-btn');
+  allBtns.forEach(b=>{b.disabled=true;b.style.pointerEvents='none';});
+  let correct=ans===currentQuiz.a;
+  allBtns.forEach(b=>{if(b.textContent===currentQuiz.a)b.classList.add('correct');});
+  if(!correct)btn.classList.add('wrong');
+  if(correct){
+    advScore+=20;advGateSolved[advLevel]=true;
+    $('adv-score').textContent=advScore;addScore(20);
+    $('adv-feedback').textContent='🎉 答对了！大门轰然打开！+20分';
+    $('adv-feedback').className='text-center p-3 rounded-xl text-lg font-bold bg-green-100 text-green-700 mb-3';
+    confetti();
+  }else{
+    advLives--;$('adv-lives').textContent=advLives;
+    $('adv-feedback').textContent='❌ 答错了！正确答案是 '+currentQuiz.a;
+    $('adv-feedback').className='text-center p-3 rounded-xl text-lg font-bold bg-red-100 text-red-700 mb-3';
+    if(advLives<=0){setTimeout(()=>advGameOver(),1500);return;}
+  }
+  $('adv-feedback').classList.remove('hidden');
+  $('adv-continue').classList.remove('hidden');
+}
+
+function closePuzzle(){
+  $('adv-puzzle').classList.add('hidden');
+  $('adv-game').classList.remove('hidden');
+  advState='playing';
+  if(!advGateSolved[advLevel]){
+    advPlayer.x-=45;if(advPlayer.x<0)advPlayer.x=0;
+  }else{
+    advPlayer.x+=5;
+  }
+  advGameLoop();
+}
+
+// 战斗系统
+function advShowBattle(isBoss){
+  let puzzles=advPuzzles[currentEnemy.type];
+  let p=puzzles[Math.floor(Math.random()*puzzles.length)];
+  currentQuiz={...p};currentQuiz.shuffledOpts=shuffleArray(p.opts);
+  $('adv-game').classList.add('hidden');
+  $('adv-battle').classList.remove('hidden');
+  $('adv-battle-title').textContent=isBoss?'👑 BOSS战！':'⚔️ 遭遇敌人！';
+  $('adv-battle-icon').textContent=currentEnemy.icon;
+  $('adv-battle-enemy').textContent=currentEnemy.name+(isBoss?' (HP:'+bossHP+'/'+bossMaxHP+')':'');
+  $('adv-battle-hint').textContent=isBoss?'答对题目才能对BOSS造成伤害！':'击败它才能继续前进！';
+  $('adv-battle-q').textContent=currentQuiz.q;
+  $('adv-battle-feedback').classList.add('hidden');
+  $('adv-battle-continue').classList.add('hidden');
+  let h='';
+  currentQuiz.shuffledOpts.forEach(opt=>{
+    h+=`<button onclick="advCheckBattle('${opt}',this,${isBoss})" class="option-btn">${opt}</button>`;
+  });
+  $('adv-battle-options').innerHTML=h;
+}
+
+function advCheckBattle(ans,btn,isBoss){
+  let allBtns=$('adv-battle-options').querySelectorAll('.option-btn');
+  allBtns.forEach(b=>{b.disabled=true;b.style.pointerEvents='none';});
+  let correct=ans===currentQuiz.a;
+  allBtns.forEach(b=>{if(b.textContent===currentQuiz.a)b.classList.add('correct');});
+  if(!correct)btn.classList.add('wrong');
+  if(correct){
+    if(isBoss){
+      bossHP--;
+      updateBossBar();
+      $('adv-battle-feedback').textContent='🎉 命中！BOSS还剩 '+bossHP+' 点生命！';
+      $('adv-battle-feedback').className='text-center p-3 rounded-xl text-lg font-bold bg-green-100 text-green-700 mb-3';
+      if(bossHP<=0){
+        currentEnemy.defeated=true;
+        advScore+=30;
+        $('adv-score').textContent=advScore;addScore(30);
+        $('adv-battle-feedback').textContent='🏆 BOSS被击败了！+30分';
+        confetti();
+      }
+    }else{
+      currentEnemy.dead=true;
+      advScore+=15;
+      $('adv-score').textContent=advScore;addScore(15);
+      $('adv-battle-feedback').textContent='🎉 击败了 '+currentEnemy.name+'！+15分';
+      $('adv-battle-feedback').className='text-center p-3 rounded-xl text-lg font-bold bg-green-100 text-green-700 mb-3';
+      confetti();
+    }
+  }else{
+    advLives--;$('adv-lives').textContent=advLives;
+    $('adv-battle-feedback').textContent='❌ 答错了！正确答案是 '+currentQuiz.a+'\n你受到了伤害！';
+    $('adv-battle-feedback').className='text-center p-3 rounded-xl text-lg font-bold bg-red-100 text-red-700 mb-3';
+    if(advLives<=0){setTimeout(()=>advGameOver(),1500);return;}
+  }
+  $('adv-battle-feedback').classList.remove('hidden');
+  $('adv-battle-continue').classList.remove('hidden');
+}
+
+function closeBattle(){
+  $('adv-battle').classList.add('hidden');
+  $('adv-game').classList.remove('hidden');
+  advState='playing';
+  advPlayer.invincible=90;
+  if(currentEnemy&&currentEnemy.defeated){
+    $('adv-boss-bar').classList.add('hidden');
+  }
+  advGameLoop();
+}
+
+function advLevelComplete(){
+  if(advLevel>=2){
+    advState='result';
+    $('adv-game').classList.add('hidden');
+    $('adv-boss-bar').classList.add('hidden');
+    $('adv-result').classList.remove('hidden');
+    $('adv-result-icon').textContent='🏆';
+    $('adv-result-title').textContent='恭喜通关！';
+    $('adv-result-text').textContent='你成功拯救了数学精灵！\n最终得分：'+advScore+' 分\n剩余生命：'+advLives+' ❤️';
+    confetti();
+  }else{
+    advLevel++;
+    startLevel();
+  }
+}
+
+function advGameOver(){
+  advState='result';
+  $('adv-game').classList.add('hidden');
+  $('adv-puzzle').classList.add('hidden');
+  $('adv-battle').classList.add('hidden');
+  $('adv-boss-bar').classList.add('hidden');
+  $('adv-result').classList.remove('hidden');
+  $('adv-result-icon').textContent='💔';
+  $('adv-result-title').textContent='游戏结束';
+  $('adv-result-text').textContent='生命耗尽了...\n最终得分：'+advScore+' 分';
+}
+
+// 键盘控制
+document.addEventListener('keydown',e=>{
+  if(advState!=='playing')return;
+  if(e.key==='ArrowLeft'||e.key==='a')advKeys.left=true;
+  if(e.key==='ArrowRight'||e.key==='d')advKeys.right=true;
+  if(e.key==='ArrowUp'||e.key===' '||e.key==='w'){e.preventDefault();advKeys.jump=true;}
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')advKeys.left=false;
+  if(e.key==='ArrowRight'||e.key==='d')advKeys.right=false;
+  if(e.key==='ArrowUp'||e.key===' '||e.key==='w')advKeys.jump=false;
+});
+
+// 虚拟按键
+function setupAdvTouch(){
+  let bl=$('btn-left'),br=$('btn-right'),bj=$('btn-jump');
+  if(!bl)return;
+  let add=(el,key)=>{
+    el.addEventListener('touchstart',e=>{e.preventDefault();advKeys[key]=true;});
+    el.addEventListener('touchend',e=>{e.preventDefault();advKeys[key]=false;});
+    el.addEventListener('mousedown',e=>{advKeys[key]=true;});
+    el.addEventListener('mouseup',e=>{advKeys[key]=false;});
+    el.addEventListener('mouseleave',e=>{advKeys[key]=false;});
+  };
+  add(bl,'left');add(br,'right');add(bj,'jump');
+}
+setupAdvTouch();
+</script>
+</body>
+</html>

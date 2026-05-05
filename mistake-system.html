@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI错题本 📷</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/tesseract.js@4/dist/tesseract.min.js"></script>
+<style>
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+body { font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, sans-serif; background: #f5f7fa; }
+
+.nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e5e7eb; display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 50; }
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 0; color: #9ca3af; font-size: 11px; cursor: pointer; }
+.nav-item.active { color: #3b82f6; }
+.nav-item .icon { font-size: 22px; margin-bottom: 1px; }
+
+.card { background: white; border-radius: 16px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); padding: 16px; margin-bottom: 12px; }
+.btn { padding: 12px 20px; border-radius: 12px; font-size: 16px; font-weight: bold; border: none; cursor: pointer; transition: all 0.2s; }
+.btn:active { transform: scale(0.97); }
+.btn-blue { background: #3b82f6; color: white; }
+.btn-green { background: #22c55e; color: white; }
+.btn-orange { background: #f97316; color: white; }
+.btn-red { background: #ef4444; color: white; }
+.btn-gray { background: #e5e7eb; color: #374151; }
+.btn-purple { background: #8b5cf6; color: white; }
+
+.input, .select { width: 100%; padding: 12px 14px; border: 2px solid #e5e7eb; border-radius: 12px; font-size: 16px; outline: none; }
+.input:focus, .select:focus { border-color: #3b82f6; }
+.select { background: white; }
+
+.page { display: none; padding: 16px 16px 90px; max-width: 640px; margin: 0 auto; }
+.page.active { display: block; }
+
+.photo-btn { width: 100%; aspect-ratio: 4/3; background: #f0f9ff; border: 3px dashed #93c5fd; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.photo-btn.has-img { border-style: solid; border-color: #3b82f6; background: white; }
+.photo-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 17px; }
+
+.ocr-loading { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; align-items: center; justify-content: center; flex-direction: column; }
+.ocr-loading.active { display: flex; }
+.spinner { width: 48px; height: 48px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.mistake-card { border-left: 4px solid #e5e7eb; }
+.mistake-card.math { border-color: #3b82f6; }
+.mistake-card.chinese { border-color: #22c55e; }
+.mistake-card.english { border-color: #f59e0b; }
+
+.filter-chip { padding: 6px 14px; border-radius: 20px; background: white; border: 2px solid #e5e7eb; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.filter-chip.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+.modal.active { display: flex; }
+.modal-box { background: white; border-radius: 20px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; padding: 20px; }
+
+@media (min-width: 1024px) {
+  .app-wrapper { display: flex; max-width: 1200px; margin: 0 auto; }
+  .sidebar { width: 200px; background: white; border-right: 1px solid #e5e7eb; padding: 20px; position: sticky; top: 0; height: 100vh; }
+  .main-content { flex: 1; }
+  .nav-bar { display: none; }
+  .page { padding-bottom: 20px; }
+}
+</style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar hidden lg:flex flex-col">
+    <h1 class="text-xl font-bold mb-6">📷 AI错题本</h1>
+    <nav class="space-y-1 flex-1">
+      <a onclick="go('home')" class="nav-link block p-3 rounded-xl text-gray-600 cursor-pointer hover:bg-blue-50" data-page="home">🏠 首页</a>
+      <a onclick="go('scan')" class="nav-link block p-3 rounded-xl text-gray-600 cursor-pointer hover:bg-blue-50" data-page="scan">📷 拍照识题</a>
+      <a onclick="go('list')" class="nav-link block p-3 rounded-xl text-gray-600 cursor-pointer hover:bg-blue-50" data-page="list">📋 错题列表</a>
+      <a onclick="go('correct')" class="nav-link block p-3 rounded-xl text-gray-600 cursor-pointer hover:bg-blue-50" data-page="correct">✏️ 订正</a>
+      <a onclick="go('ai')" class="nav-link block p-3 rounded-xl text-gray-600 cursor-pointer hover:bg-blue-50" data-page="ai">🤖 AI配置</a>
+    </nav>
+  </div>
+
+  <div class="main-content w-full">
+    <!-- 首页 -->
+    <div id="page-home" class="page active">
+      <h2 class="text-xl font-bold mb-4">🏠 学习概览</h2>
+      <div class="grid grid-cols-3 gap-3 mb-5">
+        <div class="card text-center p-3"><div class="text-3xl font-bold text-blue-600" id="st-total">0</div><div class="text-xs text-gray-500">总错题</div></div>
+        <div class="card text-center p-3"><div class="text-3xl font-bold text-red-500" id="st-pending">0</div><div class="text-xs text-gray-500">待订正</div></div>
+        <div class="card text-center p-3"><div class="text-3xl font-bold text-green-600" id="st-done">0</div><div class="text-xs text-gray-500">已掌握</div></div>
+      </div>
+      <div class="card mb-4">
+        <h3 class="font-bold mb-3">📊 科目分布</h3>
+        <div id="sub-stats" class="space-y-2"></div>
+      </div>
+      <button onclick="go('scan')" class="btn btn-blue w-full py-4 text-lg">📷 拍照识题</button>
+    </div>
+
+    <!-- 拍照识题 -->
+    <div id="page-scan" class="page">
+      <h2 class="text-xl font-bold mb-4">📷 拍照识别错题</h2>
+      
+      <div class="card space-y-4 mb-4">
+        <div>
+          <label class="block text-sm text-gray-500 mb-1">科目</label>
+          <div class="flex gap-2" id="sub-btns">
+            <button class="flex-1 py-2 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-700 font-bold" data-v="math" onclick="pickSub(this)">数学</button>
+            <button class="flex-1 py-2 rounded-xl border-2 border-gray-200 text-gray-600" data-v="chinese" onclick="pickSub(this)">语文</button>
+            <button class="flex-1 py-2 rounded-xl border-2 border-gray-200 text-gray-600" data-v="english" onclick="pickSub(this)">英语</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-sm text-gray-500 mb-1">单元</label><select class="select" id="s-unit"></select></div>
+          <div><label class="block text-sm text-gray-500 mb-1">课时</label><select class="select" id="s-lesson"></select></div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <label class="block text-sm text-gray-500 mb-2">拍照或上传图片</label>
+        <div class="photo-btn" id="pbox" onclick="document.getElementById('finput').click()">
+          <span class="text-5xl mb-2">📷</span>
+          <span class="text-gray-400">点击拍照</span>
+        </div>
+        <input type="file" id="finput" accept="image/*" class="hidden" onchange="onPhoto(event)">
+        <div class="flex gap-2 mt-3">
+          <button onclick="clearImg()" class="text-sm text-gray-400 underline">清除图片</button>
+          <span id="ocr-status" class="text-sm text-blue-600 hidden">🔍 识别中...</span>
+        </div>
+      </div>
+
+      <div class="card space-y-3" id="scan-result" style="display:none">
+        <div>
+          <label class="block text-sm text-gray-500 mb-1">识别到的题目</label>
+          <textarea class="input" id="s-content" rows="4" placeholder="题目内容..."></textarea>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-500 mb-1">题型</label>
+          <select class="select" id="s-type">
+            <option>填空</option><option>选择</option><option>完形填空</option><option>应用题</option>
+            <option>默写</option><option>作文</option><option>判断</option><option>计算</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="aiAnswer()" class="btn btn-purple flex-1" id="btn-ai">🤖 AI获取答案</button>
+          <button onclick="saveScan()" class="btn btn-blue flex-1">💾 保存错题</button>
+        </div>
+        <div id="ai-answer-box" class="hidden p-3 bg-green-50 rounded-xl">
+          <div class="text-sm text-gray-500 mb-1">AI给出的答案</div>
+          <div class="font-bold text-green-800" id="ai-ans"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 错题列表 -->
+    <div id="page-list" class="page">
+      <h2 class="text-xl font-bold mb-3">📋 错题列表</h2>
+      <div class="flex gap-2 overflow-x-auto mb-3 pb-1">
+        <button class="filter-chip active" onclick="setF('all')">全部</button>
+        <button class="filter-chip" onclick="setF('math')">数学</button>
+        <button class="filter-chip" onclick="setF('chinese')">语文</button>
+        <button class="filter-chip" onclick="setF('english')">英语</button>
+        <button class="filter-chip" onclick="setF('pending')">待订正</button>
+      </div>
+      <div id="mlist" class="space-y-3"></div>
+    </div>
+
+    <!-- 订正 -->
+    <div id="page-correct" class="page">
+      <h2 class="text-xl font-bold mb-3">✏️ 订正模式</h2>
+      <div id="cinfo" class="text-center text-gray-500 mb-3"></div>
+      <div id="ccard" class="card" style="display:none">
+        <div class="flex gap-2 mb-3">
+          <span class="px-2 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm font-bold" id="csub">数学</span>
+          <span class="px-2 py-1 bg-purple-100 text-purple-700 rounded-lg text-sm" id="ctype">填空</span>
+        </div>
+        <div class="text-lg font-bold mb-3 whitespace-pre-wrap" id="ccont"></div>
+        <input type="text" class="input mb-3" id="cans" placeholder="输入答案" onkeydown="if(event.key==='Enter')submitC()">
+        <div class="flex gap-2">
+          <button onclick="submitC()" class="btn btn-green flex-1">提交</button>
+          <button onclick="showCans()" class="btn btn-orange">看答案</button>
+          <button onclick="skipC()" class="btn btn-gray">跳过</button>
+        </div>
+        <div id="cres" class="hidden text-center mt-4 py-3 rounded-xl"></div>
+      </div>
+      <div id="cempty" class="card text-center py-10">
+        <div class="text-4xl mb-2">🎉</div>
+        <p class="font-bold">太棒了！没有待订正的题</p>
+      </div>
+    </div>
+
+    <!-- AI配置 -->
+    <div id="page-ai" class="page">
+      <h2 class="text-xl font-bold mb-4">🤖 AI配置</h2>
+      <div class="card space-y-4">
+        <p class="text-sm text-gray-500">配置AI后，拍照识别题目可以自动获取正确答案。支持豆包、通义千问、OpenAI等。</p>
+        <div>
+          <label class="block text-sm text-gray-500 mb-1">代理地址</label>
+          <input type="text" class="input" id="proxy-url" value="http://localhost:5001" placeholder="如：http://localhost:5001">
+          <p class="text-xs text-gray-400 mt-1">需要先运行 proxy.py 代理脚本</p>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-500 mb-1">API Key（可选，如果使用代理则不用填）</label>
+          <input type="password" class="input" id="api-key" placeholder="sk-xxx">
+        </div>
+        <button onclick="testAI()" class="btn btn-green w-full">🧪 测试连接</button>
+        <button onclick="saveAI()" class="btn btn-blue w-full">💾 保存配置</button>
+      </div>
+      <div class="card mt-4 bg-yellow-50 border border-yellow-200">
+        <h3 class="font-bold text-amber-800 mb-2">📖 使用说明</h3>
+        <ol class="text-sm text-amber-800 space-y-1 list-decimal list-inside">
+          <li>在电脑上运行 <code class="bg-white px-1 rounded">python proxy.py</code></li>
+          <li>在代理地址填入电脑IP+端口（如 http://192.168.0.xxx:5001）</li>
+          <li>手机连同一WiFi即可使用AI获取答案</li>
+          <li>也可直接填API Key（需API支持CORS）</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 底部导航 -->
+<div class="nav-bar lg:hidden">
+  <div class="nav-item active" data-page="home" onclick="go('home')"><span class="icon">🏠</span><span>首页</span></div>
+  <div class="nav-item" data-page="scan" onclick="go('scan')"><span class="icon">📷</span><span>识题</span></div>
+  <div class="nav-item" data-page="list" onclick="go('list')"><span class="icon">📋</span><span>列表</span></div>
+  <div class="nav-item" data-page="correct" onclick="go('correct')"><span class="icon">✏️</span><span>订正</span></div>
+  <div class="nav-item" data-page="ai" onclick="go('ai')"><span class="icon">🤖</span><span>AI</span></div>
+</div>
+
+<!-- OCR加载中 -->
+<div class="ocr-loading" id="ocr-load">
+  <div class="spinner mb-4"></div>
+  <p class="text-white font-bold text-lg">正在识别题目...</p>
+  <p class="text-white/70 text-sm mt-2">首次使用需下载中文识别库（约10MB）</p>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="modal" id="dmodal">
+  <div class="modal-box" id="dbody"></div>
+</div>
+
+<script>
+// ==================== 数据层 ====================
+const DB_NAME='AI_MistakeBook',DB_VER=1;
+let db=null,curImg=null,aiCfg={proxy:'http://localhost:5001',key:''};
+let items=[],settings={mathU:['第一单元','第二单元'],chineseU:['第一单元','第二单元'],englishU:['Unit 1','Unit 2'],lessons:['第1课时','第2课时','第3课时','第4课时']};
+let cQueue=[],cIdx=0,listFilter='all';
+
+function opDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);r.onerror=()=>rej(r.error);r.onsuccess=()=>{db=r.result;res(db)};r.onupgradeneeded=e=>{const d=e.target.result;d.createObjectStore('items',{keyPath:'id'});d.createObjectStore('imgs',{keyPath:'id'});d.createObjectStore('cfg',{keyPath:'k'});d.createObjectStore('sets',{keyPath:'k'});};});}
+async function allItems(){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('items','readonly'),s=t.objectStore('items'),q=s.getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function putItem(i){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('items','readwrite'),s=t.objectStore('items'),q=s.put(i);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function delItem(id){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('items','readwrite'),s=t.objectStore('items'),q=s.delete(id);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function putImg(id,blob){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('imgs','readwrite'),s=t.objectStore('imgs'),q=s.put({id,data:blob});q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function getImg(id){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('imgs','readonly'),s=t.objectStore('imgs'),q=s.get(id);q.onsuccess=()=>res(q.result?.data||null);q.onerror=()=>rej(q.error);});}
+async function delImg(id){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('imgs','readwrite'),s=t.objectStore('imgs'),q=s.delete(id);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function loadCfg(){if(!db)await opDB();return new Promise(res=>{const t=db.transaction('cfg','readonly'),s=t.objectStore('cfg');['proxy','key'].forEach(k=>{const q=s.get(k);q.onsuccess=()=>{if(q.result)aiCfg[k]=q.result.v;};});res();});}
+async function saveCfgK(k,v){if(!db)await opDB();return new Promise((res,rej)=>{const t=db.transaction('cfg','readwrite'),s=t.objectStore('cfg'),q=s.put({k,v});q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function loadSets(){if(!db)await opDB();return new Promise(res=>{const t=db.transaction('sets','readonly'),s=t.objectStore('sets');['mathU','chineseU','englishU','lessons'].forEach(k=>{const q=s.get(k);q.onsuccess=()=>{if(q.result)settings[k]=q.result.v;};});res();});}
+function gid(){return Date.now().toString(36)+Math.random().toString(36).substr(2,5);}
+
+// ==================== 路由 ====================
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.nav-item[data-page="'+p+'"]').forEach(x=>x.classList.add('active'));document.querySelectorAll('.nav-link').forEach(x=>{x.classList.remove('bg-blue-50','text-blue-600','font-bold');if(x.dataset.page===p)x.classList.add('bg-blue-50','text-blue-600','font-bold');});if(p==='home')renderH();if(p==='list')renderL();if(p==='correct')initC();if(p==='scan')initScan();window.scrollTo(0,0);}
+
+// ==================== 首页 ====================
+async function renderH(){const list=await allItems();const t=list.length,p=list.filter(x=>!x.arch).length,d=list.filter(x=>x.arch).length;document.getElementById('st-total').textContent=t;document.getElementById('st-pending').textContent=p;document.getElementById('st-done').textContent=d;const subs={math:'数学',chinese:'语文',english:'英语'},cls={math:'bg-blue-500',chinese:'bg-green-500',english:'bg-amber-500'};let h='';for(const[k,n]of Object.entries(subs)){const c=list.filter(x=>x.sub===k).length,pc=t>0?(c/t*100):0;h+=`<div class="flex items-center gap-2 text-sm"><span class="w-10">${n}</span><div class="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden"><div class="h-full ${cls[k]}" style="width:${pc}%"></div></div><span class="w-6 text-right">${c}</span></div>`;}document.getElementById('sub-stats').innerHTML=h;}
+
+// ==================== 拍照识题 ====================
+function initScan(){fillSel('s-unit',settings.mathU);fillSel('s-lesson',settings.lessons);document.getElementById('scan-result').style.display='none';document.getElementById('ai-answer-box').classList.add('hidden');curImg=null;}
+function pickSub(btn){document.querySelectorAll('#sub-btns button').forEach(b=>{b.classList.remove('border-blue-500','bg-blue-50','text-blue-700');b.classList.add('border-gray-200','text-gray-600');});btn.classList.remove('border-gray-200','text-gray-600');btn.classList.add('border-blue-500','bg-blue-50','text-blue-700');const map={math:'mathU',chinese:'chineseU',english:'englishU'};fillSel('s-unit',settings[map[btn.dataset.v]]);}
+function getSub(){return document.querySelector('#sub-btns button.border-blue-500')?.dataset.v||'math';}
+function fillSel(id,arr){document.getElementById(id).innerHTML=arr.map(x=>`<option value="${x}">${x}</option>`).join('');}
+function fillFilterUnits(){}
+
+async function onPhoto(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async(ev)=>{curImg=ev.target.result;const box=document.getElementById('pbox');box.innerHTML=`<img src="${curImg}">`;box.classList.add('has-img');await runOCR(curImg);};r.readAsDataURL(f);}
+function clearImg(){curImg=null;const box=document.getElementById('pbox');box.innerHTML='<span class="text-5xl mb-2">📷</span><span class="text-gray-400">点击拍照</span>';box.classList.remove('has-img');document.getElementById('finput').value='';document.getElementById('scan-result').style.display='none';}
+
+async function runOCR(imgData){document.getElementById('ocr-load').classList.add('active');try{const result=await Tesseract.recognize(imgData,'chi_sim+eng',{logger:m=>{if(m.status==='recognizing text'){document.querySelector('#ocr-load p:last-child').textContent=`识别进度: ${(m.progress*100).toFixed(0)}%`;}}});const text=result.data.text.trim();document.getElementById('s-content').value=text||'（未识别到文字，请手动输入）';document.getElementById('scan-result').style.display='block';}catch(err){alert('识别失败：'+err.message);}finally{document.getElementById('ocr-load').classList.remove('active');}}
+
+async function aiAnswer(){const q=document.getElementById('s-content').value.trim();if(!q){alert('请先识别或输入题目');return;}document.getElementById('btn-ai').textContent='🤖 思考中...';document.getElementById('btn-ai').disabled=true;try{const ans=await askAI(q);document.getElementById('ai-ans').textContent=ans;document.getElementById('ai-answer-box').classList.remove('hidden');}catch(e){alert('AI获取答案失败：'+e.message);}finally{document.getElementById('btn-ai').textContent='🤖 AI获取答案';document.getElementById('btn-ai').disabled=false;}}
+
+async function askAI(question){const url=aiCfg.proxy||'http://localhost:5001';const key=aiCfg.key;const body={model:'doubao',messages:[{role:'system',content:'你是一个小学老师，请解答下面的题目，只给出答案和简要解析，不要有太多废话。'},{role:'user',content:question}]};const res=await fetch(url+'/chat',{method:'POST',headers:{'Content-Type':'application/json',...(key?{'Authorization':'Bearer '+key}:{})},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();return data.choices?.[0]?.message?.content||'（无返回）';}
+
+async function saveScan(){const sub=getSub(),unit=document.getElementById('s-unit').value,lesson=document.getElementById('s-lesson').value,type=document.getElementById('s-type').value,content=document.getElementById('s-content').value.trim(),ans=document.getElementById('ai-ans').textContent.trim();if(!content){alert('请输入题目内容');return;}const id=gid();const item={id,sub,unit,lesson,type,content,correct:ans||'',note:'',corrects:[],cCount:0,arch:false,created:Date.now(),imgId:null};if(curImg){item.imgId='img_'+id;const r=await fetch(curImg);const b=await r.blob();await putImg(item.imgId,b);}await putItem(item);alert('✅ 保存成功！');go('list');}
+
+async function testAI(){const url=document.getElementById('proxy-url').value.trim();if(!url){alert('请先填写代理地址');return;}try{const res=await fetch(url+'/health',{method:'GET'});if(res.ok){alert('✅ 连接成功！代理运行正常');}else{alert('❌ 连接失败：'+res.status);}}catch(e){alert('❌ 连接失败：'+e.message+'\n请确认 proxy.py 已运行');}}
+function saveAI(){aiCfg.proxy=document.getElementById('proxy-url').value.trim();aiCfg.key=document.getElementById('api-key').value.trim();saveCfgK('proxy',aiCfg.proxy);saveCfgK('key',aiCfg.key);alert('✅ 配置已保存');}
+
+// ==================== 列表 ====================
+function setF(v){listFilter=v;document.querySelectorAll('#page-list .filter-chip').forEach(c=>c.classList.remove('active'));event.target.classList.add('active');renderL();}
+async function renderL(){let list=await allItems();if(listFilter!=='all'){if(listFilter==='pending')list=list.filter(x=>!x.arch);else if(listFilter==='archived')list=list.filter(x=>x.arch);else list=list.filter(x=>x.sub===listFilter);}list.sort((a,b)=>{if(a.arch!==b.arch)return a.arch?1:-1;return b.cCount-a.cCount;});const el=document.getElementById('mlist');if(list.length===0){el.innerHTML='<p class="text-gray-400 text-center py-8">暂无错题</p>';return;}const ns={math:'数学',chinese:'语文',english:'英语'};el.innerHTML=list.map(m=>`<div class="card mistake-card ${m.sub}"><div class="flex justify-between mb-1"><div class="flex gap-2"><span class="text-xs font-bold px-2 py-1 rounded-lg ${m.sub==='math'?'bg-blue-100 text-blue-700':m.sub==='chinese'?'bg-green-100 text-green-700':'bg-amber-100 text-amber-700'}">${ns[m.sub]}</span><span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-lg">${m.type}</span></div>${m.arch?'<span class="text-xs text-green-600 font-bold">✅已掌握</span>':'<span class="text-xs text-red-500 font-bold">❌待订正</span>'}</div><div class="font-bold text-sm mb-1">${esc(m.content.substring(0,60))}${m.content.length>60?'...':''}</div><div class="text-xs text-gray-400">${m.unit}·${m.lesson} · 订正${m.cCount}次</div><div class="flex gap-3 mt-2"><button onclick="viewD('${m.id}')" class="text-xs text-blue-600 underline">详情</button><button onclick="delM('${m.id}')" class="text-xs text-red-400 underline">删除</button></div></div>`).join('');}
+function esc(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+async function delM(id){if(!confirm('确定删除？'))return;const list=await allItems();const m=list.find(x=>x.id===id);if(m&&m.imgId)await delImg(m.imgId);await delItem(id);renderL();}
+
+// ==================== 详情弹窗 ====================
+async function viewD(id){const list=await allItems();const m=list.find(x=>x.id===id);if(!m)return;const ns={math:'数学',chinese:'语文',english:'英语'};let h=`<div class="flex justify-between items-center mb-3"><h3 class="font-bold">错题详情</h3><button onclick="closeD()" class="text-2xl text-gray-400">&times;</button></div>`;if(m.imgId){h+=`<div class="mb-3 rounded-xl overflow-hidden bg-gray-100"><img id="dimg" class="w-full max-h-64 object-contain"></div>`;}h+=`<div class="space-y-2 text-sm"><div><span class="text-gray-500">题目：</span><div class="font-bold whitespace-pre-wrap">${esc(m.content)}</div></div><div><span class="text-gray-500">正确答案：</span><span class="font-bold text-green-700">${esc(m.correct)}</span></div><div><span class="text-gray-500">订正次数：</span>${m.cCount}次</div></div><div class="flex gap-2 mt-4">${!m.arch?`<button onclick="markA('${m.id}')" class="btn btn-green flex-1 text-sm py-2">✅标记已掌握</button>`:`<button onclick="unA('${m.id}')" class="btn btn-gray flex-1 text-sm py-2">↩️恢复</button>`}<button onclick="delM('${m.id}');closeD();" class="btn btn-red text-sm py-2">删除</button></div>`;document.getElementById('dbody').innerHTML=h;document.getElementById('dmodal').classList.add('active');if(m.imgId){const b=await getImg(m.imgId);if(b)document.getElementById('dimg').src=URL.createObjectURL(b);}}
+function closeD(){document.getElementById('dmodal').classList.remove('active');}
+async function markA(id){const list=await allItems();const m=list.find(x=>x.id===id);if(m){m.arch=true;await putItem(m);closeD();renderL();}}
+async function unA(id){const list=await allItems();const m=list.find(x=>x.id===id);if(m){m.arch=false;await putItem(m);closeD();renderL();}}
+
+// ==================== 订正 ====================
+async function initC(){const list=await allItems();cQueue=list.filter(x=>!x.arch);cIdx=0;cQueue.sort((a,b)=>b.cCount-a.cCount);showC();}
+function showC(){const info=document.getElementById('cinfo'),card=document.getElementById('ccard'),empty=document.getElementById('cempty'),res=document.getElementById('cres');res.classList.add('hidden');if(cQueue.length===0){card.style.display='none';empty.style.display='block';info.textContent='';return;}card.style.display='block';empty.style.display='none';info.textContent=`第 ${cIdx+1}/${cQueue.length} 题`;const m=cQueue[cIdx];const ns={math:'数学',chinese:'语文',english:'英语'};document.getElementById('csub').textContent=ns[m.sub];document.getElementById('csub').className='px-2 py-1 rounded-lg text-sm font-bold '+(m.sub==='math'?'bg-blue-100 text-blue-700':m.sub==='chinese'?'bg-green-100 text-green-700':'bg-amber-100 text-amber-700');document.getElementById('ctype').textContent=m.type;document.getElementById('ccont').textContent=m.content;document.getElementById('cans').value='';}
+async function submitC(){const input=document.getElementById('cans').value.trim();if(!input){alert('请输入答案');return;}const m=cQueue[cIdx];const ok=input===m.correct;m.corrects.push({date:Date.now(),ok,ans:input});if(!ok)m.cCount++;else m.arch=true;await putItem(m);const res=document.getElementById('cres');res.classList.remove('hidden');res.innerHTML=ok?`<div class="text-2xl mb-1">🎉</div><div class="font-bold text-green-700">答对了！</div><button onclick="nextC()" class="btn btn-blue mt-2">下一题 ➡️</button>`:`<div class="text-2xl mb-1">💔</div><div class="font-bold text-red-600">答错了</div><div class="text-sm text-gray-600 mt-1">正确答案：${m.correct}</div><button onclick="nextC()" class="btn btn-blue mt-2">下一题 ➡️</button>`;}
+function showCans(){const m=cQueue[cIdx];alert(`👀 正确答案：${m.correct}\n\n再试一次！`);}
+function skipC(){cIdx++;if(cIdx>=cQueue.length)cIdx=0;showC();}
+function nextC(){cQueue=cQueue.filter((_,i)=>i!==cIdx);if(cIdx>=cQueue.length)cIdx=0;showC();}
+
+// ==================== 初始化 ====================
+(async()=>{await opDB();await loadCfg();await loadSets();document.getElementById('proxy-url').value=aiCfg.proxy;document.getElementById('api-key').value=aiCfg.key;renderH();})();
+</script>
+</body>
+</html>
